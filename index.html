@@ -216,8 +216,8 @@ $("sendBtn").addEventListener("click", async () => {
 /* ---------- 말풍선 ---------- */
 const WHO = {
   me:     {name:"나",       avatar:"🧑", cls:"me"},
-  pickle: {name:"피클AI",   avatar:"🥒", cls:"pickle"},
-  muse:   {name:"메타 뮤즈", avatar:"🐩", cls:"muse"},
+  pickle: {name:"피클",   avatar:"🥒", cls:"pickle"},
+  muse:   {name:"옹", avatar:'<img src="ong.png" alt="옹" style="width:100%;height:100%;border-radius:50%;object-fit:cover">', cls:"muse"},
 };
 function esc(s){ const d=document.createElement("div"); d.textContent=s??""; return d.innerHTML; }
 function bubble(who, text, badge){
