@@ -147,8 +147,8 @@ function initGoogle(tries){
           method:"POST", headers:{"Content-Type":"application/json"},
           body: JSON.stringify({credential: resp.credential}),
         });
-        if (!r.ok) throw new Error(String(r.status));
-        const data = await r.json();
+        const data = await r.json().catch(()=>({}));
+        if (!r.ok) throw new Error(r.status + " " + (data.detail || ""));
         sessionStorage.setItem("sessionToken", data.token);
         showApp();
       }catch(e){ $("loginHint").textContent = "로그인 실패 (" + e.message + ")"; }
