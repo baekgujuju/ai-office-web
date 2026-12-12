@@ -113,9 +113,9 @@ let mode = "single";
 let turns = Number(sessionStorage.getItem("meetingTurns") || 4);
 if (![4,6,8].includes(turns)) turns = 4;
 
-const token = () => sessionStorage.getItem("sessionToken");
+const token = () => localStorage.getItem("sessionToken");
 function logout(msg){
-  sessionStorage.removeItem("sessionToken");
+  localStorage.removeItem("sessionToken");
   $("app").classList.add("hidden");
   $("login").classList.remove("hidden");
   if (msg) $("loginHint").textContent = msg;
@@ -154,7 +154,7 @@ function initGoogle(tries){
         });
         const data = await r.json().catch(()=>({}));
         if (!r.ok) throw new Error(r.status + " " + (data.detail || ""));
-        sessionStorage.setItem("sessionToken", data.token);
+        localStorage.setItem("sessionToken", data.token);
         showApp();
       }catch(e){ $("loginHint").textContent = "로그인 실패 (" + e.message + ")"; }
     },
