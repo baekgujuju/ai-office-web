@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI 비서실</title>
-<script src="config.js"></script>
+<script src="config.js?v=2"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
   :root{--bg:#f4f4f6;--card:#fff;--text:#111;--muted:#777;--border:#ddd;
@@ -128,9 +128,15 @@ async function api(path, opts = {}){
 }
 
 /* ---------- Google 로그인 ---------- */
-function initGoogle(){
-  if (!window.google || !CFG.GOOGLE_CLIENT_ID){
+function initGoogle(tries){
+  tries = tries || 0;
+  if (!CFG.GOOGLE_CLIENT_ID){
     $("loginHint").textContent = "config.js에 GOOGLE_CLIENT_ID를 넣어주세요.";
+    return;
+  }
+  if (!window.google || !google.accounts){
+    if (tries < 50){ setTimeout(()=>initGoogle(tries+1), 200); }
+    else $("loginHint").textContent = "Google 로그인 스크립트를 불러오지 못했습니다. 새로고침해 주세요.";
     return;
   }
   google.accounts.id.initialize({
