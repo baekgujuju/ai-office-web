@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 비서실</title>
+<script src="config.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  :root{--bg:#f4f4f6;--card:#fff;--text:#111;--muted:#777;--border:#ddd;
+    --me:#FEE500;--pickle:#c9f2e4;--muse:#e4dcff;--accent:#111}
+  @media (prefers-color-scheme:dark){
+    :root{--bg:#141416;--card:#1e1e21;--text:#f2f2f2;--muted:#999;--border:#333;
+      --me:#FEE500;--pickle:#14532d;--muse:#3b2d6b;--accent:#f2f2f2}}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"Apple SD Gothic Neo",sans-serif;
+    background:var(--bg);color:var(--text)}
+  .wrap{max-width:640px;margin:0 auto;padding:16px}
+  h1{font-size:20px;margin:8px 0 16px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px}
+  .tabs{display:flex;gap:8px;margin-bottom:12px}
+  .tabs button{flex:1;padding:10px;border-radius:12px;border:1px solid var(--border);
+    background:var(--card);color:var(--text);font-size:15px;cursor:pointer}
+  .tabs button.on{background:var(--accent);color:var(--bg);font-weight:700}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+  .toggle button,.pills button{padding:8px 14px;border-radius:999px;cursor:pointer;
+    border:1px solid var(--border);background:var(--card);color:var(--text);font-size:14px}
+  .toggle button.on,.pills button.on{background:var(--me);color:#111;font-weight:700;border-color:#e3cf00}
+  select,textarea{width:100%;padding:12px;border-radius:12px;border:1px solid var(--border);
+    background:var(--card);color:var(--text);font-size:16px}
+  textarea{min-height:84px;resize:vertical}
+  .send{width:100%;padding:14px;border:0;border-radius:12px;background:var(--me);
+    color:#111;font-size:16px;font-weight:700;cursor:pointer;margin-top:10px}
+  .hint{color:var(--muted);font-size:13px;margin:6px 0}
+  .status{color:var(--muted);font-size:13px;text-align:center;margin:10px 0}
+  .msg{display:flex;gap:8px;margin:12px 0;align-items:flex-end}
+  .msg.me{flex-direction:row-reverse}
+  .avatar{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;
+    justify-content:center;font-size:18px;flex:none;background:var(--card);border:1px solid var(--border)}
+  .bubble{max-width:76%;padding:10px 14px;border-radius:18px;white-space:pre-wrap;
+    word-break:break-word;font-size:15px;line-height:1.45;color:#111}
+  @media (prefers-color-scheme:dark){.bubble{color:#f2f2f2}.msg.me .bubble{color:#111}}
+  .msg.me .bubble{background:var(--me);border-bottom-right-radius:4px}
+  .msg.pickle .bubble{background:var(--pickle);border-bottom-left-radius:4px}
+  .msg.muse .bubble{background:var(--muse);border-bottom-left-radius:4px}
+  .name{font-size:12px;color:var(--muted);margin:0 4px 4px}
+  .msg.me .name{text-align:right}
+  .badge{display:inline-block;font-size:11px;background:rgba(0,0,0,.12);
+    border-radius:999px;padding:2px 8px;margin-bottom:6px}
+  .relay{text-align:center;margin:14px 0}
+  .relay span{background:var(--card);border:1px solid var(--border);color:var(--muted);
+    border-radius:999px;padding:5px 14px;font-size:13px}
+  .hidden{display:none}
+  #login{text-align:center;padding:48px 16px}
+  @media (max-width:420px){.wrap{padding:10px}.bubble{max-width:82%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🏢 AI 비서실</h1>
+
+  <div id="login" class="card hidden">
+    <p>대표님 계정으로 로그인하세요.</p>
+    <div id="gbtn" style="display:flex;justify-content:center"></div>
+    <p class="hint" id="loginHint"></p>
+  </div>
+
+  <div id="app" class="hidden">
+    <div class="tabs">
+      <button id="tabOrder" class="on">비서실 지시</button>
+      <button id="tabRoom">에이전트 채팅방</button>
+    </div>
+
+    <section id="paneOrder" class="card">
+      <label class="hint" for="target">대상</label>
+      <select id="target">
+        <option value="agent-room">메타 뮤즈</option>
+        <option value="pickle">피클AI</option>
+      </select>
+
+      <div class="row toggle" id="modeToggle">
+        <button data-mode="single" class="on">💬 1회 질문</button>
+        <button data-mode="meeting">🤝 자동 회의</button>
+      </div>
+      <div class="row pills hidden" id="turnPills">
+        <button data-turns="4">4턴</button>
+        <button data-turns="6">6턴</button>
+        <button data-turns="8">8턴</button>
+      </div>
+      <p class="hint" id="modeHint"></p>
+      <textarea id="input"></textarea>
+      <button class="send" id="sendBtn">보내기</button>
+      <p class="status" id="orderStatus"></p>
+      <div id="replies"></div>
+    </section>
+
+    <section id="paneRoom" class="card hidden">
+      <p class="status" id="roomStatus">피드 동기화 중…</p>
+      <div id="feed"></div>
+    </section>
+  </div>
+</div>
+
+<script>
+const CFG = window.AI_OFFICE_CONFIG || {};
+const $ = id => document.getElementById(id);
+let mode = "single";
+let turns = Number(sessionStorage.getItem("meetingTurns") || 4);
+if (![4,6,8].includes(turns)) turns = 4;
+
+const token = () => sessionStorage.getItem("sessionToken");
+function logout(msg){
+  sessionStorage.removeItem("sessionToken");
+  $("app").classList.add("hidden");
+  $("login").classList.remove("hidden");
+  if (msg) $("loginHint").textContent = msg;
+  initGoogle();
+}
+async function api(path, opts = {}){
+  const r = await fetch(CFG.RELAY_URL + path, {
+    ...opts,
+    headers: {"Content-Type":"application/json",
+      "Authorization":"Bearer " + token(), ...(opts.headers||{})},
+  });
+  if (r.status === 401){ logout("세션이 만료됐습니다. 다시 로그인하세요."); throw new Error("401"); }
+  if (!r.ok) throw new Error(String(r.status));
+  return r.json();
+}
+
+/* ---------- Google 로그인 ---------- */
+function initGoogle(){
+  if (!window.google || !CFG.GOOGLE_CLIENT_ID){
+    $("loginHint").textContent = "config.js에 GOOGLE_CLIENT_ID를 넣어주세요.";
+    return;
+  }
+  google.accounts.id.initialize({
+    client_id: CFG.GOOGLE_CLIENT_ID,
+    callback: async resp => {
+      try{
+        const r = await fetch(CFG.RELAY_URL + "/api/auth/google", {
+          method:"POST", headers:{"Content-Type":"application/json"},
+          body: JSON.stringify({credential: resp.credential}),
+        });
+        if (!r.ok) throw new Error(String(r.status));
+        const data = await r.json();
+        sessionStorage.setItem("sessionToken", data.token);
+        showApp();
+      }catch(e){ $("loginHint").textContent = "로그인 실패 (" + e.message + ")"; }
+    },
+  });
+  google.accounts.id.renderButton($("gbtn"), {theme:"outline", size:"large"});
+}
+function showApp(){
+  $("login").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  refreshReplies(); refreshFeed();
+}
+
+/* ---------- 모드 토글 ---------- */
+function renderMode(){
+  document.querySelectorAll("#modeToggle button").forEach(b =>
+    b.classList.toggle("on", b.dataset.mode === mode));
+  $("turnPills").classList.toggle("hidden", mode !== "meeting");
+  document.querySelectorAll("#turnPills button").forEach(b =>
+    b.classList.toggle("on", Number(b.dataset.turns) === turns));
+  $("target").disabled = mode === "meeting";
+  if (mode === "meeting"){
+    $("modeHint").textContent =
+      `🤝 자동 회의 ${turns}턴 — 뮤즈와 피클AI가 번갈아 답하며 토론합니다.`;
+    $("input").placeholder = `회의 주제를 적어주세요 (${turns}턴 자동 진행)`;
+  }else{
+    $("modeHint").textContent = "💬 1회 질문 — 선택한 대상에게 한 번만 묻습니다.";
+    $("input").placeholder = "지시나 질문을 적어주세요";
+  }
+}
+$("modeToggle").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  mode = b.dataset.mode; renderMode();
+});
+$("turnPills").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  turns = Number(b.dataset.turns);
+  sessionStorage.setItem("meetingTurns", String(turns));
+  renderMode();
+});
+
+/* ---------- 전송 ---------- */
+$("sendBtn").addEventListener("click", async () => {
+  const message = $("input").value.trim();
+  if (!message) return;
+  $("sendBtn").disabled = true;
+  try{
+    await api("/api/muse-chat/send", {method:"POST", body: JSON.stringify({
+      message,
+      meeting_turns: mode === "meeting" ? turns : 1,
+      target: $("target").value,
+    })});
+    $("input").value = "";
+    $("orderStatus").textContent = "다음 답변을 기다려요";
+  }catch(e){
+    if (e.message !== "401") $("orderStatus").textContent = "전송 실패 (" + e.message + ")";
+  }finally{ $("sendBtn").disabled = false; }
+});
+
+/* ---------- 말풍선 ---------- */
+const WHO = {
+  me:     {name:"나",       avatar:"🧑", cls:"me"},
+  pickle: {name:"피클AI",   avatar:"🥒", cls:"pickle"},
+  muse:   {name:"메타 뮤즈", avatar:"🐩", cls:"muse"},
+};
+function esc(s){ const d=document.createElement("div"); d.textContent=s??""; return d.innerHTML; }
+function bubble(who, text, badge){
+  const w = WHO[who];
+  return `<div class="msg ${w.cls}">
+    <div class="avatar">${w.avatar}</div>
+    <div><div class="name">${w.name}</div>
+    <div class="bubble">${badge?`<span class="badge">${esc(badge)}</span><br>`:""}${esc(text)}</div></div>
+  </div>`;
+}
+const agentOf = item => item.source === "pickle" ? "pickle" : "muse";
+const meetingBadge = item =>
+  item.max_turns >= 2 ? `🤝 회의 ${item.turn_index}/${item.max_turns}` : "";
+
+/* ---------- 비서실 지시: 답변 폴링 + 즉시 ack ---------- */
+async function refreshReplies(){
+  if (!token()) return;
+  try{
+    const {items} = await api("/api/muse-chat/replies");
+    $("replies").innerHTML = items.map(i =>
+      bubble(agentOf(i), i.reply, meetingBadge(i))).join("");
+    const unacked = items.filter(i => !i.acked);
+    for (const i of unacked){  // 화면에 띄우면 즉시 ack
+      api("/api/muse-chat/ack", {method:"POST", body: JSON.stringify({id:i.id})}).catch(()=>{});
+    }
+    if (items.length) $("orderStatus").textContent = "";
+  }catch(e){ /* 401은 logout 처리됨 */ }
+}
+
+/* ---------- 에이전트 채팅방: 피드 ---------- */
+function stripHeader(message){
+  // "[자동 회의 n/m] 주제: X\n상대 직전 답변: Y" → X
+  const m = message.match(/^\[자동 회의 \d+\/\d+\] 주제: ([\s\S]*?)\n상대 직전 답변:/);
+  return m ? m[1] : message;
+}
+async function refreshFeed(){
+  if (!token()) return;
+  try{
+    const {items} = await api("/api/agent-chat/feed");
+    let html = "";
+    for (const i of items){
+      if (i.turn_index === 1){
+        html += bubble("me", stripHeader(i.message), meetingBadge(i));
+      }else{
+        const to = WHO[agentOf(i)].name;
+        html += `<div class="relay"><span>🤝 회의 ${i.turn_index}/${i.max_turns} · ${to}에게 전달 중</span></div>`;
+      }
+      if (i.status === "done" && i.reply){
+        html += bubble(agentOf(i), i.reply, meetingBadge(i));
+      }
+    }
+    $("feed").innerHTML = html || '<p class="status">아직 대화가 없습니다.</p>';
+    const waiting = items.some(i => i.status === "pending");
+    $("roomStatus").textContent = waiting ? "다음 답변을 기다려요" : "동기화됨";
+  }catch(e){ /* 401은 logout 처리됨 */ }
+}
+
+/* ---------- 탭 ---------- */
+function setTab(order){
+  $("tabOrder").classList.toggle("on", order);
+  $("tabRoom").classList.toggle("on", !order);
+  $("paneOrder").classList.toggle("hidden", !order);
+  $("paneRoom").classList.toggle("hidden", order);
+  if (order) refreshReplies(); else refreshFeed();
+}
+$("tabOrder").addEventListener("click", () => setTab(true));
+$("tabRoom").addEventListener("click", () => setTab(false));
+
+renderMode();
+if (token()) showApp(); else logout();
+setInterval(refreshReplies, 25000);
+setInterval(refreshFeed, 28000);
+</script>
+</body>
+</html>
