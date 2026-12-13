@@ -490,3 +490,6 @@
   .quoteblock b{display:block;font-size:11px;margin-bottom:2px}
   .quoteblock span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
     overflow:hidden}
+
+.offreason{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.offreasonlab{font-size:13px;opacity:.65}

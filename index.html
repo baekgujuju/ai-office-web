@@ -1489,27 +1489,68 @@ function orderedParticipants(r){
 function savePartOff(){
   try{ localStorage.setItem(LS_PART_OFF, JSON.stringify([...partOff])); }catch(e){}
 }
+function showOffReasonPicker(p, done){
+  const chips = $('partChips');
+  if (!chips){ done(''); return; }
+  const old = $('offReasonBox');
+  if (old) old.remove();
+  const box = mk('div', 'offreason');
+  box.id = 'offReasonBox';
+  box.appendChild(mk('span', 'offreasonlab', p.name + ' 제외 사유'));
+  ['사용량 소진', '일시 제외', '그냥 제외'].forEach(reason => {
+    const b = mk('button', 'partchip', reason);
+    b.type = 'button';
+    b.addEventListener('click', () => { box.remove(); done(reason === '그냥 제외' ? '' : reason); });
+    box.appendChild(b);
+  });
+  const cancel = mk('button', 'partchip', '취소');
+  cancel.type = 'button';
+  cancel.addEventListener('click', () => box.remove());
+  box.appendChild(cancel);
+  chips.after(box);
+}
 function renderParticipants(){
   const chips = $('partChips');
   if (chips){
     chips.innerHTML = '';
     const selNow = selectedParticipants();
+    const roomNow = act();
     approvedParticipants().forEach(p => {
       const on = selNow.includes(p.id);
-      const b = mk('button', 'partchip' + (on ? ' on' : ''), (on ? '✓ ' : '') + p.name);
+      const reason = !on && roomNow && roomNow.offReasons ? roomNow.offReasons[p.id] : '';
+      const b = mk('button', 'partchip' + (on ? ' on' : ''),
+        (on ? '✓ ' : '') + p.name + (reason ? ' · ' + reason : ''));
       b.type = 'button';
       b.setAttribute('aria-pressed', String(on));
       b.title = on ? p.name + ' 참가 중 (누르면 제외)' : p.name + ' 제외됨 (누르면 참가)';
       b.addEventListener('click', () => {
         const r = act();
         const curSel = selectedParticipants(r);
-        const next = curSel.includes(p.id)
-          ? curSel.filter(id => id !== p.id)
-          : approvedParticipants().map(x => x.id).filter(id => id === p.id || curSel.includes(id));
-        if (r){ r.participants = next; r.upd = Date.now(); saveState(); }
-        else {
-          if (partOff.has(p.id)) partOff.delete(p.id); else partOff.add(p.id);
-          savePartOff();
+        if (curSel.includes(p.id)){
+          /* 체크 해제 시 사유 선택 (자동 해제는 하지 않는다) */
+          showOffReasonPicker(p, reason => {
+            const next = curSel.filter(id => id !== p.id);
+            if (r){
+              r.participants = next;
+              r.offReasons = r.offReasons || {};
+              if (reason) r.offReasons[p.id] = reason; else delete r.offReasons[p.id];
+              r.upd = Date.now(); saveState();
+            } else {
+              partOff.add(p.id); savePartOff();
+            }
+            renderParticipants();
+            if (ready) renderRoom();
+          });
+          return;
+        }
+        const next = approvedParticipants().map(x => x.id)
+          .filter(id => id === p.id || curSel.includes(id));
+        if (r){
+          r.participants = next;
+          if (r.offReasons) delete r.offReasons[p.id];
+          r.upd = Date.now(); saveState();
+        } else {
+          partOff.delete(p.id); savePartOff();
         }
         renderParticipants();
         if (ready) renderRoom();
