@@ -390,7 +390,12 @@ function applyRoomsData(data){
     rooms = data.rooms.map(r => {
       const n = newRoomObj(r.name, r.id);
       return Object.assign(n, r, {pending: false, typingEl: null, typingWho: null, unseen: 0, scrollTop: 0,
-        counts: r.counts || {muse: 0, pickle: 0}, msgs: r.msgs || [],
+        counts: r.counts || {muse: 0, pickle: 0},
+        /* 이미 저장된 답글 인용 말풍선 정리: 대표님 말씀만 남기고 중복 제거 */
+        msgs: (r.msgs || []).map(m => m.k === 'me'
+            ? Object.assign({}, m, {text: stripHeader(m.text)}) : m)
+          .filter((m, i, arr) => m.k !== 'me'
+            || arr.findIndex(x => x.k === 'me' && x.text === m.text) === i),
         participants: Array.isArray(r.participants) ? r.participants : null,
         dmMsgs: r.dmMsgs || {muse: [], pickle: []}});
     });
