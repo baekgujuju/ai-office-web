@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#f2f3f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0b0e" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="ui.css?v=9">
+<link rel="stylesheet" href="ui.css?v=10">
 <script src="config.js?v=4"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -180,6 +180,10 @@
     <footer class="composer">
       <button class="newpill" id="pillRoom">↓ 새 발언</button>
       <div class="attachbar hidden" id="attachBarRoom"></div>
+      <div class="replybar hidden" id="replyBar">
+        <span id="replyBarText"></span>
+        <button type="button" id="replyCancel" aria-label="답글 취소">✕</button>
+      </div>
       <div class="inputrow">
         <button class="attach-btn" id="attachRoom" type="button" aria-label="사진·파일 첨부" title="사진·파일 첨부">
           <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 5v12M5 11h12"/></svg>
@@ -468,7 +472,10 @@ function dayNode(text){ return mk('div', 'day', text); }
 function nodeOf(m){
   if (m.k === 'me') return meNode(m.text, m.t, m.atts);
   if (m.k === 'sys') return sysNode(m.text, m.warn);
-  return agentNode(m.k, m.text, m.badge, m.t);
+  const d = agentNode(m.k, m.text, m.badge, m.t);
+  d.dataset.agent = m.k;
+  d.dataset.text = (m.text || '').slice(0, 600);
+  return d;
 }
 function emptyNode(r){
   const d = mk('div', 'empty');
@@ -1620,6 +1627,53 @@ function burst(){
 }
 
 /* ================= 전송 ================= */
+/* ---------- 발언 길게 눌러 답글 (그 에이전트만 답변) ---------- */
+let replyTarget = null;   // {agent, text}
+function setReplyTarget(agent, text){
+  replyTarget = agent ? {agent: agent, text: text || ''} : null;
+  const bar = $('replyBar');
+  if (replyTarget){
+    const snippet = replyTarget.text.replace(/\s+/g, ' ').slice(0, 60);
+    $('replyBarText').textContent =
+      '↩ ' + agOf(agent).short + ' 발언에 답글: ' + snippet;
+    bar.classList.remove('hidden');
+    inputRoom.focus();
+  }else{
+    bar.classList.add('hidden');
+  }
+}
+$('replyCancel').addEventListener('click', () => setReplyTarget(null));
+(function(){
+  let timer = null, startX = 0, startY = 0;
+  function bubbleOf(e){
+    const msg = e.target.closest ? e.target.closest('.msg[data-agent]') : null;
+    return (msg && chatRoom.contains(msg)) ? msg : null;
+  }
+  chatRoom.addEventListener('touchstart', e => {
+    const msg = bubbleOf(e);
+    if (!msg) return;
+    const t = e.touches[0];
+    startX = t.clientX; startY = t.clientY;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (navigator.vibrate) navigator.vibrate(10);
+      setReplyTarget(msg.dataset.agent, msg.dataset.text);
+    }, 550);
+  }, {passive: true});
+  chatRoom.addEventListener('touchmove', e => {
+    const t = e.touches[0];
+    if (Math.abs(t.clientX - startX) > 10
+        || Math.abs(t.clientY - startY) > 10) clearTimeout(timer);
+  }, {passive: true});
+  chatRoom.addEventListener('touchend', () => clearTimeout(timer));
+  chatRoom.addEventListener('contextmenu', e => {
+    const msg = bubbleOf(e);
+    if (!msg) return;
+    e.preventDefault();
+    setReplyTarget(msg.dataset.agent, msg.dataset.text);
+  });
+})();
+
 let resendNoPush = false;
 async function doSendRoom(){
   const r = act(); if (!r) return;
@@ -1649,12 +1703,21 @@ async function doSendRoom(){
     pushMsg(r, {id: uid('l:'), k: 'sys', text: '회의가 종료된 상태입니다. 발언권 기준을 다시 고르면 새 회의로 이어집니다.'});
     scrollRoom(true); refreshSend('room'); return;
   }
-  const order = orderedParticipants(r);
+  let order = orderedParticipants(r);
   const left = Math.max(0, totalTurns(r) - r.spoken);
   /* 발언권이 소진돼도 대표님 말씀에는 전원이 한 번씩 무조건 답한다 */
-  const n = Math.min(Math.max(left, order.length), SERVER_TURNS_MAX);
+  let n = Math.min(Math.max(left, order.length), SERVER_TURNS_MAX);
+  let payloadText = text;
+  if (replyTarget){
+    order = [replyTarget.agent];
+    n = 1;
+    payloadText = '[답글] ' + agOf(replyTarget.agent).short + '의 발언 “'
+      + replyTarget.text.slice(0, 400) + '”에 대한 대표님 답글: ' + text
+      + '\n\n[안내] 이 답글에는 당신만 답하세요.';
+    setReplyTarget(null);
+  }
   const uploadIds = await uploadAttachments(atts);
-  const payload = buildPayload(text, atts);
+  const payload = buildPayload(payloadText, atts);
   r.pending = true; r.pendingSince = Date.now(); r.nextOnServer = null;
   roomPending = roomPending.filter(p => !p.bound);
   roomPending.unshift({room: r.id, text: payload, at: Date.now(), bound: false});
