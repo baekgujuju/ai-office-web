@@ -653,7 +653,44 @@ function typingNode(sp, label){
 }
 function sysNode(text, warn){ return mk('div', 'sys' + (warn ? ' warn' : ''), text); }
 function dayNode(text){ return mk('div', 'day', text); }
+function summaryNode(m){
+  const d = mk('div', 'summarybox');
+  d.appendChild(mk('b', '', '📄 대화 요약 (MD)'));
+  d.appendChild(mk('p', 'summaryhint', '복사하거나 파일로 받아 새 대화방에 붙여넣으면 맥락을 이어갈 수 있습니다.'));
+  const row = mk('div', 'summaryrow');
+  const copy = mk('button', 'rbtn save', '복사하기'); copy.type = 'button';
+  copy.addEventListener('click', async () => {
+    try{ await navigator.clipboard.writeText(m.text); copy.textContent = '복사됨 ✓'; }
+    catch(e){ copy.textContent = '복사 실패'; }
+    setTimeout(() => copy.textContent = '복사하기', 2000);
+  });
+  const dl = mk('button', 'rbtn', 'MD 파일 받기'); dl.type = 'button';
+  dl.addEventListener('click', () => {
+    const blob = new Blob([m.text], {type: 'text/markdown;charset=utf-8'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (m.roomName || '회의') + '-요약.md';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  });
+  const share = mk('button', 'rbtn', '공유하기'); share.type = 'button';
+  share.addEventListener('click', async () => {
+    const file = new File([m.text], (m.roomName || '회의') + '-요약.md', {type: 'text/markdown'});
+    try{
+      if (navigator.canShare && navigator.canShare({files: [file]}))
+        await navigator.share({files: [file], title: (m.roomName || '회의') + ' 요약'});
+      else if (navigator.share) await navigator.share({title: '대화 요약', text: m.text});
+      else share.textContent = '공유 미지원';
+    }catch(e){}
+  });
+  row.appendChild(copy); row.appendChild(dl); row.appendChild(share);
+  d.appendChild(row);
+  const pre = mk('pre', 'summarypre', m.text);
+  d.appendChild(pre);
+  return d;
+}
 function nodeOf(m){
+  if (m.k === 'summary') return summaryNode(m);
   if (m.k === 'me') return meNode(m.text, m.t, m.atts, m.quote);
   if (m.k === 'sys') return sysNode(m.text, m.warn);
   const d = agentNode(m.k, m.text, m.badge, m.t, m.atts);
@@ -675,6 +712,15 @@ function pushMsg(r, m){
   r.msgs.push(m);
   r.upd = Date.now();
   if (r.msgs.length > MAX_MSGS) r.msgs.splice(0, r.msgs.length - MAX_MSGS);
+  if (m.k !== 'sys' && m.k !== 'summary' && !r.ctxWarned
+      && roomContextChars(r) > CTX_WARN){
+    r.ctxWarned = true;
+    const warn = {id: uid('ctx:'), k: 'sys', warn: true,
+      text: '이 방 컨텍스트가 약 ' + Math.round(roomContextChars(r) / 1000)
+        + 'k자로 길어졌습니다. ⋯ 메뉴의 요약하기로 MD를 받아 새 안건방에서 이어가시는 걸 권합니다.'};
+    r.msgs.push(warn);
+    if (ready && r.id === cur) chatRoom.appendChild(nodeOf(warn));
+  }
   if (ready && r.id === cur){
     chatRoom.appendChild(nodeOf(m));
     if (r.typingEls) r.typingEls.forEach(el => chatRoom.appendChild(el));
@@ -697,10 +743,30 @@ function pushDm(r, agent, m){
 function totalTurns(r){
   return r.turns * Math.max(1, selectedParticipants(r).length);
 }
+function roomContextChars(r){
+  return (r.msgs || []).reduce((n, m) => n + String(m.text || '').length, 0);
+}
+function ctxLabel(r){
+  const n = roomContextChars(r);
+  return '컨텍스트 약 ' + (n >= 1000 ? (Math.round(n / 100) / 10) + 'k' : n) + '자';
+}
+const CTX_WARN = 30000;
 function metaText(r){
-  return r.ended ? '회의 종료됨 · 잔여 0회'
+  const base = r.ended ? '회의 종료됨 · 잔여 0회'
     : ('발언 ' + r.spoken + '/' + totalTurns(r) + '회 · 잔여 '
        + Math.max(0, totalTurns(r) - r.spoken) + '회');
+  return base + ' · ' + ctxLabel(r);
+}
+function roomSummaryMd(r){
+  const lines = ['# ' + r.name + ' 대화 요약', '',
+    '- 만든 날: ' + new Date().toLocaleString('ko-KR'),
+    '- 발언 ' + r.spoken + '회 · ' + ctxLabel(r), '', '## 대화', ''];
+  (r.msgs || []).forEach(m => {
+    if (m.k === 'sys' || m.k === 'summary') return;
+    const who = m.k === 'me' ? '대표님' : agOf(m.k).name;
+    lines.push('**' + who + '**' + (m.t ? ' (' + m.t + ')' : '') + ': ' + String(m.text || ''), '');
+  });
+  return lines.join('\n');
 }
 function orderedRooms(){ return [...rooms.filter(r => r.pinned), ...rooms.filter(r => !r.pinned)]; }
 function updateRoomMeta(r){
@@ -739,6 +805,9 @@ function editPanel(r){
   const down = mk('button', 'rbtn', '↓'); down.type = 'button'; down.dataset.act = 'down'; down.setAttribute('aria-label', '아래로 이동');
   const done = mk('button', 'rbtn', '완료'); done.type = 'button'; done.dataset.act = 'done';
   row2.appendChild(pin); row2.appendChild(up); row2.appendChild(down); row2.appendChild(done);
+  const sum = mk('button', 'rbtn', '📄 요약하기');
+  sum.type = 'button'; sum.dataset.act = 'summary';
+  row2.appendChild(sum);
   if (r.id !== MAIN_ID){
     const del = mk('button', 'rbtn danger', '🗑 삭제');
     del.type = 'button'; del.dataset.act = 'delete';
@@ -830,6 +899,14 @@ sList.addEventListener('click', e => {
   if (a === 'up'){ moveRoom(r, -1); return; }
   if (a === 'down'){ moveRoom(r, 1); return; }
   if (a === 'done'){ editId = null; editDraft = null; renderSidebar(); return; }
+  if (a === 'summary'){
+    pushMsg(r, {id: uid('sum:'), k: 'summary', roomName: r.name, text: roomSummaryMd(r)});
+    editId = null; editDraft = null;
+    closeDrawer();
+    if (r.id !== cur) mountRoom(r.id); else renderSidebar();
+    requestAnimationFrame(() => { chatRoom.scrollTop = chatRoom.scrollHeight; });
+    return;
+  }
   if (a === 'delete'){
     if (r.id === MAIN_ID) return;
     if (!confirm('"' + r.name + '" 대화방을 삭제할까요? 대화 내용도 함께 지워집니다.')) return;
