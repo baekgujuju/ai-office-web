@@ -519,3 +519,8 @@
 .noticetext.folded{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .noticetext a{font-weight:800}
 .noticeedit{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 10px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer}
+
+.noticemodal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;z-index:99;padding:16px}
+.noticemodalbox{background:var(--surface);color:var(--text);border-radius:16px;padding:16px;width:min(640px,100%);display:flex;flex-direction:column;gap:12px}
+.noticemodalbox textarea{width:100%;min-height:45vh;font-size:16px;line-height:1.5;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text);box-sizing:border-box}
+.noticemodalrow{display:flex;justify-content:flex-end;gap:8px}

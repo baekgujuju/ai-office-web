@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#f2f3f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0b0e" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="ui.css?v=2337">
+<link rel="stylesheet" href="ui.css?v=2338">
 <script src="config.js?v=4"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -982,10 +982,27 @@ newRoomInput.addEventListener('keydown', e => {
 const drawerBtn = $('drawerBtn'), drawerClose = $('drawerClose');
 $('noticeEdit').addEventListener('click', () => {
   const r = act(); if (!r || r.id !== MAIN_ID) return;
-  const v = prompt('필수공지 내용을 입력하세요. 대화 비우기를 해도 유지됩니다.', r.notice || DEFAULT_NOTICE);
-  if (v === null) return;
-  r.notice = v.trim(); r.upd = Date.now();
-  renderNotice(); saveState();
+  const back = mk('div', 'noticemodal');
+  const box = mk('div', 'noticemodalbox');
+  box.appendChild(mk('b', '', '필수공지 수정'));
+  const ta = document.createElement('textarea');
+  ta.value = r.notice || DEFAULT_NOTICE;
+  ta.rows = 12;
+  box.appendChild(ta);
+  const row = mk('div', 'noticemodalrow');
+  const cancel = mk('button', 'noticeedit', '취소'); cancel.type = 'button';
+  const save = mk('button', 'noticeedit', '저장'); save.type = 'button';
+  cancel.addEventListener('click', () => back.remove());
+  save.addEventListener('click', () => {
+    r.notice = ta.value.trim(); r.upd = Date.now();
+    renderNotice(); saveState(); back.remove();
+  });
+  row.appendChild(cancel); row.appendChild(save);
+  box.appendChild(row);
+  back.appendChild(box);
+  back.addEventListener('click', e => { if (e.target === back) back.remove(); });
+  document.body.appendChild(back);
+  ta.focus();
 });
 function openDrawer(){ app.classList.add('drawer-open'); drawerBtn.setAttribute('aria-expanded', 'true'); }
 function closeDrawer(){ app.classList.remove('drawer-open'); drawerBtn.setAttribute('aria-expanded', 'false'); }
