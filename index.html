@@ -2047,8 +2047,8 @@ async function pollReplies(){
 let feedTimer = null, replyTimer = null, shown = true, lastPullAt = 0;
 function startPolling(){
   stopPolling();
-  feedTimer = setInterval(() => { if (shown){ pollFeed(false); refreshParticipants(); } }, 10000);
-  replyTimer = setInterval(() => { if (shown) pollReplies(); }, 12000);
+  feedTimer = setInterval(() => { if (shown){ pollFeed(false); refreshParticipants(); } }, 3000);
+  replyTimer = setInterval(() => { if (shown) pollReplies(); }, 3000);
 }
 function stopPolling(){
   if (feedTimer){ clearInterval(feedTimer); feedTimer = null; }
