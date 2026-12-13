@@ -23,7 +23,7 @@ import sys
 import urllib.error
 import urllib.request
 
-RELAY_URL = os.environ.get("RELAY_URL", "https://ai-office-relay-dm6y.onrender.com")
+RELAY_URL = os.environ.get("RELAY_URL", "https://ai-office-relay-test.baekgujuju.workers.dev")
 
 
 def call(method: str, path: str, body: dict | None = None, key: str | None = None) -> dict:
