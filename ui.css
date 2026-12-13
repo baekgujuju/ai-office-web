@@ -516,5 +516,6 @@
 .noticebar.hidden{display:none}
 .noticelab{font-weight:800;white-space:nowrap}
 .noticetext{flex:1;min-width:0;word-break:break-word}
+.noticetext.folded{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .noticetext a{font-weight:800}
 .noticeedit{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 10px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer}
