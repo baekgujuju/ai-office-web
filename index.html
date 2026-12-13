@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#f2f3f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0b0e" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="ui.css?v=11">
+<link rel="stylesheet" href="ui.css?v=12">
 <script src="config.js?v=4"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -436,12 +436,18 @@ function attFiles(list){
   });
   return wrap;
 }
-function meNode(text, time, atts){
+function meNode(text, time, atts, quote){
   const d = mk('div', 'msg me');
   const w = mk('div', 'bwrap');
   const meta = mk('div', 'meta');
   meta.appendChild(mk('span', 'time', time || nowHM()));
   const b = mk('div', 'bubble');
+  if (quote){
+    const q = mk('div', 'quoteblock');
+    q.appendChild(mk('b', '', '↩ ' + agOf(quote.agent).short + ' 발언'));
+    q.appendChild(mk('span', '', quote.snippet));
+    b.appendChild(q);
+  }
   if (text) b.appendChild(document.createTextNode(text));
   if (atts && atts.length) b.appendChild(attFiles(atts));
   w.appendChild(meta); w.appendChild(b); d.appendChild(w);
@@ -484,7 +490,7 @@ function typingNode(sp, label){
 function sysNode(text, warn){ return mk('div', 'sys' + (warn ? ' warn' : ''), text); }
 function dayNode(text){ return mk('div', 'day', text); }
 function nodeOf(m){
-  if (m.k === 'me') return meNode(m.text, m.t, m.atts);
+  if (m.k === 'me') return meNode(m.text, m.t, m.atts, m.quote);
   if (m.k === 'sys') return sysNode(m.text, m.warn);
   const d = agentNode(m.k, m.text, m.badge, m.t);
   d.dataset.agent = m.k;
@@ -1700,7 +1706,10 @@ async function doSendRoom(){
   const atts = takeAttach('room');
 
   if (!resendNoPush)
-    pushMsg(r, {id: uid('l:'), k: 'me', text: text, t: nowHM(), atts: displayAtts(atts)});
+    pushMsg(r, {id: uid('l:'), k: 'me', text: text, t: nowHM(),
+      atts: displayAtts(atts),
+      quote: replyTarget ? {agent: replyTarget.agent,
+        snippet: replyTarget.text.replace(/\s+/g, ' ').slice(0, 90)} : null});
   resendNoPush = false;
   inputRoom.value = ''; autoGrow(inputRoom); refreshSend('room');
   scrollRoom(true);
