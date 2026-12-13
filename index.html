@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#f2f3f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0b0e" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="ui.css?v=7">
+<link rel="stylesheet" href="ui.css?v=8">
 <script src="config.js?v=4"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -1842,10 +1842,16 @@ function fitViewport(){
   const vv = window.visualViewport.height;
   const keyboardOpen = vv < window.innerHeight * 0.8;
   dev.style.height = Math.round(keyboardOpen ? vv : window.innerHeight) + 'px';
+  /* iOS가 입력창 포커스 때 페이지를 밀어 올리는 것을 되돌린다 */
+  dev.style.transform = keyboardOpen
+    ? 'translateY(' + Math.round(window.visualViewport.offsetTop) + 'px)' : '';
+  if (window.scrollY) window.scrollTo(0, 0);
 }
 if (window.visualViewport){
   window.visualViewport.addEventListener('resize', fitViewport);
+  window.visualViewport.addEventListener('scroll', fitViewport);
 }
+document.addEventListener('focusin', () => setTimeout(fitViewport, 60));
 window.addEventListener('resize', fitViewport);
 window.addEventListener('orientationchange', () => setTimeout(fitViewport, 120));
 fitViewport();

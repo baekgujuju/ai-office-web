@@ -466,3 +466,8 @@
   .composer{padding-bottom:calc(6px + env(safe-area-inset-bottom) * 0.45)}
   .hintline{margin-top:4px}
   .composer .hintline{display:none}
+
+  /* 키보드가 올라와도 앱이 화면에 고정되게 */
+  @media (max-width:899px){
+    .device{position:fixed;top:0;left:0;right:0;margin:0 auto}
+  }
