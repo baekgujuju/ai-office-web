@@ -465,3 +465,4 @@
   html{background:var(--bg)}
   .composer{padding-bottom:calc(6px + env(safe-area-inset-bottom) * 0.45)}
   .hintline{margin-top:4px}
+  .composer .hintline{display:none}
