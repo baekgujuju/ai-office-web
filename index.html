@@ -51,9 +51,9 @@
       </div>
     </div>
     <div class="sfoot">
-      <a class="newroombtn" id="sharedFolderBtn" href="https://drive.google.com/drive/mobile/folders/1zwdtgEoAf2nNKMk-gNrzKP-VSVekC32J" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">📁 AI 에이전트 공유업무폴더</a>
-      <button class="newroombtn" id="pushBtn" type="button">🔔 새 발언 알림 켜기</button>
-      <button class="newroombtn" id="newRoomBtn" aria-expanded="false">+ 새 안건</button>
+      <a class="sfootbtn" id="sharedFolderBtn" href="https://drive.google.com/drive/mobile/folders/1zwdtgEoAf2nNKMk-gNrzKP-VSVekC32J" target="_blank" rel="noopener"><span class="sfootico">📁</span><span class="sfootlab">AI 에이전트 공유업무폴더</span><span class="sfootchev">›</span></a>
+      <button class="sfootbtn" id="pushBtn" type="button"><span class="sfootico">🔔</span><span class="sfootlab" id="pushLab">새 발언 알림 켜기</span><span class="sfootchev">›</span></button>
+      <button class="sfootbtn primary" id="newRoomBtn" aria-expanded="false"><span class="sfootico">＋</span><span class="sfootlab">새 안건</span><span class="sfootchev">›</span></button>
       <div class="newrow hidden" id="newRow">
         <p class="invlab">누구랑 회의할까요?</p>
         <div class="partchips" id="newRoomParts"></div>
@@ -739,6 +739,11 @@ function editPanel(r){
   const down = mk('button', 'rbtn', '↓'); down.type = 'button'; down.dataset.act = 'down'; down.setAttribute('aria-label', '아래로 이동');
   const done = mk('button', 'rbtn', '완료'); done.type = 'button'; done.dataset.act = 'done';
   row2.appendChild(pin); row2.appendChild(up); row2.appendChild(down); row2.appendChild(done);
+  if (r.id !== MAIN_ID){
+    const del = mk('button', 'rbtn danger', '🗑 삭제');
+    del.type = 'button'; del.dataset.act = 'delete';
+    row2.appendChild(del);
+  }
   box.appendChild(row1); box.appendChild(row2);
   return box;
 }
@@ -825,6 +830,16 @@ sList.addEventListener('click', e => {
   if (a === 'up'){ moveRoom(r, -1); return; }
   if (a === 'down'){ moveRoom(r, 1); return; }
   if (a === 'done'){ editId = null; editDraft = null; renderSidebar(); return; }
+  if (a === 'delete'){
+    if (r.id === MAIN_ID) return;
+    if (!confirm('"' + r.name + '" 대화방을 삭제할까요? 대화 내용도 함께 지워집니다.')) return;
+    const wasCur = r.id === cur;
+    rooms.splice(rooms.indexOf(r), 1);
+    editId = null; editDraft = null;
+    if (wasCur){ closeDrawer(); mountRoom(MAIN_ID); }
+    renderSidebar(); saveState();
+    return;
+  }
 });
 
 /* ================= 새 안건 ================= */
@@ -2310,11 +2325,11 @@ function refreshPushBtn(){
     btn.textContent = '🔔 이 기기는 알림 미지원';
     btn.disabled = true;
   }else if (Notification.permission === 'granted'){
-    btn.textContent = '🔔 새 발언 알림 켜짐';
+    const pl=$('pushLab'); if(pl) pl.textContent='새 발언 알림 켜짐';
   }else if (Notification.permission === 'denied'){
     btn.textContent = '🔔 알림 차단됨 (설정에서 허용)';
   }else{
-    btn.textContent = '🔔 새 발언 알림 켜기';
+    const pl=$('pushLab'); if(pl) pl.textContent='새 발언 알림 켜기';
   }
 }
 $('pushBtn').addEventListener('click', async () => {
