@@ -1,0 +1,12 @@
+{
+  "name": "AI 회의실",
+  "short_name": "AI 회의실",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#141416",
+  "theme_color": "#141416",
+  "icons": [
+    {"src": "icon-v2-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "apple-touch-icon-v2.png", "sizes": "180x180", "type": "image/png"}
+  ]
+}
