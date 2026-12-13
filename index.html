@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#f2f3f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0b0e" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="ui.css?v=1797144139">
+<link rel="stylesheet" href="ui.css?v=1797144666">
 <script src="config.js?v=4"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -176,6 +176,11 @@
 
   <!-- ================= 1번 탭 · 전체 회의실 ================= -->
   <section class="view" id="viewRoom" role="tabpanel" aria-labelledby="tabRoom">
+    <div class="noticebar" id="noticeBar">
+      <span class="noticelab">📌 필수공지</span>
+      <span class="noticetext" id="noticeText"></span>
+      <button class="noticeedit" id="noticeEdit" type="button">수정</button>
+    </div>
     <main class="chat" id="chatRoom" aria-live="polite"></main>
 
     <footer class="composer">
@@ -971,6 +976,13 @@ newRoomInput.addEventListener('keydown', e => {
 
 /* ================= 서랍 ================= */
 const drawerBtn = $('drawerBtn'), drawerClose = $('drawerClose');
+$('noticeEdit').addEventListener('click', () => {
+  const r = act(); if (!r || r.id !== MAIN_ID) return;
+  const v = prompt('필수공지 내용을 입력하세요. 대화 비우기를 해도 유지됩니다.', r.notice || DEFAULT_NOTICE);
+  if (v === null) return;
+  r.notice = v.trim(); r.upd = Date.now();
+  renderNotice(); saveState();
+});
 function openDrawer(){ app.classList.add('drawer-open'); drawerBtn.setAttribute('aria-expanded', 'true'); }
 function closeDrawer(){ app.classList.remove('drawer-open'); drawerBtn.setAttribute('aria-expanded', 'false'); }
 drawerBtn.addEventListener('click', () => { app.classList.contains('drawer-open') ? closeDrawer() : openDrawer(); });
@@ -1174,8 +1186,28 @@ function setChip(kind, text){
   stateChip.className = 'chip ' + kind;
   stateText.textContent = text;
 }
+const DEFAULT_NOTICE = '업무공유폴더 https://drive.google.com/drive/mobile/folders/1zwdtgEoAf2nNKMk-gNrzKP-VSVekC32J';
+function renderNotice(){
+  const r = act(); const bar = $('noticeBar');
+  if (!bar) return;
+  const show = r && r.id === MAIN_ID;
+  bar.classList.toggle('hidden', !show);
+  if (!show) return;
+  const text = r.notice || DEFAULT_NOTICE;
+  const el = $('noticeText');
+  el.innerHTML = '';
+  text.split(/(https?:\/\/\S+)/g).forEach(part => {
+    if (/^https?:\/\//.test(part)){
+      const a = document.createElement('a');
+      a.href = part; a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = '폴더 열기';
+      el.appendChild(a);
+    } else if (part) el.appendChild(document.createTextNode(part));
+  });
+}
 function renderRoom(){
   const r = act(); if (!r) return;
+  renderNotice();
   pText.innerHTML = '발언 ' + r.spoken + '<span class="of"> / ' + totalTurns(r)
     + '회 · 1인 ' + r.turns + '회</span>';
   pLeft.textContent = '잔여 ' + (r.ended ? 0 : Math.max(0, totalTurns(r) - r.spoken)) + '회';
