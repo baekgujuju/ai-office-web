@@ -750,7 +750,7 @@ function ctxLabel(r){
   const n = roomContextChars(r);
   return '컨텍스트 약 ' + (n >= 1000 ? (Math.round(n / 100) / 10) + 'k' : n) + '자';
 }
-const CTX_WARN = 30000;
+const CTX_WARN = 100000;
 function metaText(r){
   const base = r.ended ? '회의 종료됨 · 잔여 0회'
     : ('발언 ' + r.spoken + '/' + totalTurns(r) + '회 · 잔여 '
