@@ -808,11 +808,10 @@ function editPanel(r){
   const sum = mk('button', 'rbtn', '📄 요약하기');
   sum.type = 'button'; sum.dataset.act = 'summary';
   row2.appendChild(sum);
-  if (r.id !== MAIN_ID){
-    const del = mk('button', 'rbtn danger', '🗑 삭제');
-    del.type = 'button'; del.dataset.act = 'delete';
-    row2.appendChild(del);
-  }
+  const del = mk('button', 'rbtn danger',
+    r.id === MAIN_ID ? '🗑 대화 비우기' : '🗑 삭제');
+  del.type = 'button'; del.dataset.act = 'delete';
+  row2.appendChild(del);
   box.appendChild(row1); box.appendChild(row2);
   return box;
 }
@@ -908,7 +907,14 @@ sList.addEventListener('click', e => {
     return;
   }
   if (a === 'delete'){
-    if (r.id === MAIN_ID) return;
+    if (r.id === MAIN_ID){
+      if (!confirm('전체 회의실 대화를 모두 비울까요? 방은 남고 대화 내용만 지워집니다.')) return;
+      r.msgs = []; r.spoken = 0; r.counts = {}; r.ended = false;
+      r.pending = false; r.ctxWarned = false; r.upd = Date.now();
+      editId = null; editDraft = null;
+      mountRoom(MAIN_ID); renderSidebar(); saveState();
+      return;
+    }
     if (!confirm('"' + r.name + '" 대화방을 삭제할까요? 대화 내용도 함께 지워집니다.')) return;
     const wasCur = r.id === cur;
     rooms.splice(rooms.indexOf(r), 1);
