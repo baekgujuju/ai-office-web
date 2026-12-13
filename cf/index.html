@@ -74,7 +74,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <button class="cname" id="cbarExpand" aria-expanded="false" aria-label="상단 메뉴 펼치기">
-        <b id="cbarName">전체 회의실</b><span style="font-size:10px;opacity:.5">v2249</span><span id="cbarMeta">· 0/6회</span>
+        <b id="cbarName">전체 회의실</b><span style="font-size:10px;opacity:.5">v2250</span><span id="cbarMeta">· 0/6회</span>
       </button>
       <button class="icon-btn cchev" id="cbarChev" aria-label="상단 메뉴 펼치기">
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 9 5.5 5.5L16.5 9"/></svg>
@@ -437,8 +437,13 @@ function msgKey(m){
   if (!m) return '';
   return m.id ? String(m.id) : (m.k + '|' + (m.text || '') + '|' + (m.t || ''));
 }
+function isAnnounceText(t){
+  /* 에이전트 호출 공지 전문은 대표님 화면에 말풍선으로 남기지 않는다 */
+  return /participants 지정 시 상대 차례|^\[서버 이전\]|^\[에이전트 공지\]/.test(String(t || ''));
+}
 function mergeMsgList(base, extra){
-  const out = (base || []).slice();
+  const out = (base || []).filter(m => !isAnnounceText(m && m.text));
+  extra = (extra || []).filter(m => !isAnnounceText(m && m.text));
   const seen = new Set(out.map(msgKey));
   (extra || []).forEach(m => {
     const k = msgKey(m);
@@ -1155,6 +1160,7 @@ function mountRoom(id){
   if (!next) return;
   saveScroll();
   cur = id;
+  next.msgs = next.msgs.filter(m => !isAnnounceText(m && m.text));
   while (chatRoom.firstChild) chatRoom.removeChild(chatRoom.firstChild);
   chatRoom.appendChild(dayNode(dayText(next)));
   if (!next.msgs.length) chatRoom.appendChild(emptyNode(next));
