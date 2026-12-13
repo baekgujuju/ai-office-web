@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#f2f3f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0b0e" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="ui.css?v=2">
+<link rel="stylesheet" href="ui.css?v=3">
 <script src="config.js?v=4"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -53,8 +53,12 @@
     <div class="sfoot">
       <button class="newroombtn" id="newRoomBtn" aria-expanded="false">+ 새 안건</button>
       <div class="newrow hidden" id="newRow">
-        <input id="newRoomInput" type="text" maxlength="40" autocomplete="off" placeholder="새 안건 이름" aria-label="새 안건 이름">
-        <button class="applybtn" id="newRoomAdd">추가</button>
+        <div class="newrowline">
+          <input id="newRoomInput" type="text" maxlength="40" autocomplete="off" placeholder="새 안건 이름" aria-label="새 안건 이름">
+          <button class="applybtn" id="newRoomAdd">추가</button>
+        </div>
+        <p class="invlab">누구랑 회의할까요?</p>
+        <div class="partchips" id="newRoomParts"></div>
       </div>
       <div class="hintline">안건방 목록은 이 기기에 저장됩니다</div>
     </div>
@@ -189,8 +193,8 @@
   <!-- ================= 2번 탭 · 1:1 개별 대화 ================= -->
   <section class="view hidden" id="viewDm" role="tabpanel" aria-labelledby="tabDm">
     <main class="chat" id="chatDm" aria-live="polite">
-      <div class="thread" id="threadMuse"></div>
-      <div class="thread hidden" id="threadPickle"></div>
+      <div class="thread" data-agent="muse"></div>
+      <div class="thread hidden" data-agent="pickle"></div>
     </main>
 
     <footer class="composer">
@@ -280,6 +284,7 @@ function newRoomObj(name, id){
   return {id: id || uid('r'), name: name || '새 안건', pinned: false,
     turns: 6, custom: false, spoken: 0, counts: {muse: 0, pickle: 0},
     ended: false, pending: false, pendingSince: 0, nextOnServer: null, meetId: null,
+    participants: null,
     lastMeetAt: 0, msgs: [], dmMsgs: {muse: [], pickle: []},
     unseen: 0, scrollTop: 0, typingEl: null, typingWho: null};
 }
@@ -288,10 +293,12 @@ function act(){ return roomOf(cur); }
 function mainRoom(){ return roomOf(MAIN_ID) || rooms[0]; }
 
 function roomData(r){
+  const dm = {};
+  Object.keys(r.dmMsgs || {}).forEach(k => { dm[k] = (r.dmMsgs[k] || []).slice(-MAX_MSGS); });
   return {id: r.id, name: r.name, pinned: !!r.pinned, turns: r.turns, custom: !!r.custom,
     spoken: r.spoken, counts: r.counts, ended: !!r.ended, lastMeetAt: r.lastMeetAt,
-    msgs: r.msgs.slice(-MAX_MSGS),
-    dmMsgs: {muse: r.dmMsgs.muse.slice(-MAX_MSGS), pickle: r.dmMsgs.pickle.slice(-MAX_MSGS)}};
+    participants: Array.isArray(r.participants) ? r.participants : null,
+    msgs: r.msgs.slice(-MAX_MSGS), dmMsgs: dm};
 }
 function writeState(){
   try{
@@ -304,7 +311,7 @@ function writeState(){
       const strip = m => Object.assign({}, m, {atts: (m.atts || []).map(a => ({name: a.name, size: a.size, isImg: a.isImg}))});
       const slim = r => Object.assign(roomData(r), {
         msgs: r.msgs.slice(-30).map(strip),
-        dmMsgs: {muse: r.dmMsgs.muse.slice(-30).map(strip), pickle: r.dmMsgs.pickle.slice(-30).map(strip)}
+        dmMsgs: Object.fromEntries(Object.entries(r.dmMsgs || {}).map(([k, v]) => [k, (v || []).slice(-30).map(strip)]))
       });
       localStorage.setItem(LS_ROOMS, JSON.stringify({v: 1, cur: cur, rooms: rooms.map(slim)}));
     }catch(_){}
@@ -321,6 +328,7 @@ function loadState(){
       const n = newRoomObj(r.name, r.id);
       return Object.assign(n, r, {pending: false, typingEl: null, typingWho: null, unseen: 0, scrollTop: 0,
         counts: r.counts || {muse: 0, pickle: 0}, msgs: r.msgs || [],
+        participants: Array.isArray(r.participants) ? r.participants : null,
         dmMsgs: r.dmMsgs || {muse: [], pickle: []}});
     });
     if (!roomOf(MAIN_ID)) rooms.unshift(Object.assign(newRoomObj('전체 회의실', MAIN_ID), {pinned: true}));
@@ -423,6 +431,7 @@ function pushMsg(r, m){
   return true;
 }
 function pushDm(r, agent, m){
+  if (!r.dmMsgs[agent]) r.dmMsgs[agent] = [];
   const list = r.dmMsgs[agent];
   if (m.id && list.some(x => x.id === m.id)) return false;
   list.push(m);
@@ -560,8 +569,10 @@ sList.addEventListener('click', e => {
 
 /* ================= 새 안건 ================= */
 const newRoomBtn = $('newRoomBtn'), newRow = $('newRow'), newRoomInput = $('newRoomInput'), newRoomAdd = $('newRoomAdd');
-function addRoom(name){
+let newRoomSel = null;   // 새 안건 폼에서 고른 참가자 id 배열
+function addRoom(name, participants){
   const r = newRoomObj(name);
+  if (Array.isArray(participants) && participants.length) r.participants = participants;
   rooms.push(r);
   closeDrawer();
   mountRoom(r.id);
@@ -570,17 +581,27 @@ function addRoom(name){
 function submitNewRoom(){
   const v = newRoomInput.value.trim();
   if (!v){ newRoomInput.focus(); return; }
+  if (!newRoomSel || !newRoomSel.length){
+    alert('참가자를 한 명 이상 골라주세요.');
+    return;
+  }
   newRoomInput.value = '';
   newRow.classList.add('hidden');
   newRoomBtn.setAttribute('aria-expanded', 'false');
-  addRoom(v.slice(0, 40));
+  addRoom(v.slice(0, 40), [...newRoomSel]);
   saveState();
 }
 newRoomBtn.addEventListener('click', () => {
   const showing = newRow.classList.contains('hidden');
   newRow.classList.toggle('hidden', !showing);
   newRoomBtn.setAttribute('aria-expanded', String(showing));
-  if (showing){ newRoomInput.value = ''; newRoomInput.focus(); }
+  if (showing){
+    newRoomInput.value = '';
+    newRoomSel = approvedParticipants().map(p => p.id);
+    renderNewRoomParts();
+    refreshParticipants();
+    newRoomInput.focus();
+  }
 });
 newRoomAdd.addEventListener('click', submitNewRoom);
 newRoomInput.addEventListener('keydown', e => {
@@ -706,19 +727,33 @@ tabDm.addEventListener('click', () => showTab('dm'));
 /* ================= 방 마운트 ================= */
 function dayText(r){ return '오늘 · ' + r.name; }
 function saveScroll(){ const r = act(); if (r) r.scrollTop = chatRoom.scrollTop; }
+function dmThreadEl(agent){
+  let el = chatDm.querySelector('.thread[data-agent="' + agent + '"]');
+  if (!el){
+    el = mk('div', 'thread hidden');
+    el.dataset.agent = agent;
+    chatDm.appendChild(el);
+  }
+  return el;
+}
 function renderDmThreads(r){
   if (!r) return;
-  threadMuse.replaceChildren(); threadPickle.replaceChildren();
-  threadMuse.appendChild(dayNode('옹과의 1:1 · ' + r.name));
-  threadPickle.appendChild(dayNode('피클과의 1:1 · ' + r.name));
   const now = Date.now();
   dmPending = dmPending.filter(p => now - p.at < 10 * 60 * 1000);
-  (r.dmMsgs.muse || []).forEach(m => threadMuse.appendChild(nodeOf(m)));
-  (r.dmMsgs.pickle || []).forEach(m => threadPickle.appendChild(nodeOf(m)));
-  if (!r.dmMsgs.muse.length) threadMuse.appendChild(sysNode('여기는 옹과의 1:1입니다. 회의실 발언권은 쓰지 않습니다.'));
-  if (!r.dmMsgs.pickle.length) threadPickle.appendChild(sysNode('여기는 피클과의 1:1입니다. 회의실 발언권은 쓰지 않습니다.'));
+  const agents = [...new Set([...approvedParticipants().map(p => p.id),
+                              ...Object.keys(r.dmMsgs || {})])];
+  agents.forEach(agent => {
+    const el = dmThreadEl(agent);
+    el.classList.toggle('hidden', agent !== dmAgent);
+    el.replaceChildren();
+    el.appendChild(dayNode(agOf(agent).short + '과의 1:1 · ' + r.name));
+    const list = r.dmMsgs[agent] || [];
+    list.forEach(m => el.appendChild(nodeOf(m)));
+    if (!list.length) el.appendChild(sysNode(
+      '여기는 ' + agOf(agent).short + '과의 1:1입니다. 회의실 발언권은 쓰지 않습니다.'));
+  });
   dmPending.filter(p => p.room === r.id && !p.bound).forEach(p => {
-    (p.agent === 'muse' ? threadMuse : threadPickle).appendChild(typingNode(p.agent, '답변 준비 중'));
+    dmThreadEl(p.agent).appendChild(typingNode(p.agent, '답변 준비 중'));
   });
   updateDmHint();
 }
@@ -741,6 +776,7 @@ function mountRoom(id){
   setCompact(false);
 
   renderDmThreads(next);
+  renderParticipants();
   renderSidebar();
   markSeg();
   renderRoom();
@@ -918,7 +954,6 @@ const inputRoom = $('inputRoom'), sendRoomBtn = $('sendRoom');
 const inputDm = $('inputDm'), sendDmBtn = $('sendDm');
 const hintRoom = $('hintRoom'), hintDm = $('hintDm');
 const dmTo = $('dmTo');
-const threadMuse = $('threadMuse'), threadPickle = $('threadPickle');
 
 function busyOf(key){
   const r = act();
@@ -1088,8 +1123,29 @@ let participantsList = [
 let partOff = new Set();
 try{ partOff = new Set(JSON.parse(localStorage.getItem(LS_PART_OFF) || '[]')); }catch(e){}
 function approvedParticipants(){ return participantsList.filter(p => p.status === 'approved'); }
-function selectedParticipants(){
-  return approvedParticipants().filter(p => !partOff.has(p.id)).map(p => p.id);
+function selectedParticipants(room){
+  const approved = approvedParticipants().map(p => p.id);
+  const r = room || act();
+  if (r && Array.isArray(r.participants))
+    return r.participants.filter(id => approved.includes(id));
+  return approved.filter(id => !partOff.has(id));
+}
+function renderNewRoomParts(){
+  const box = $('newRoomParts');
+  if (!box) return;
+  if (!newRoomSel) newRoomSel = approvedParticipants().map(p => p.id);
+  box.innerHTML = '';
+  approvedParticipants().forEach(p => {
+    const on = newRoomSel.includes(p.id);
+    const b = mk('button', 'partchip' + (on ? ' on' : ''), (on ? '✓ ' : '') + p.name);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(on));
+    b.addEventListener('click', () => {
+      newRoomSel = on ? newRoomSel.filter(id => id !== p.id) : [...newRoomSel, p.id];
+      renderNewRoomParts();
+    });
+    box.appendChild(b);
+  });
 }
 function orderedParticipants(r){
   const order = selectedParticipants();
@@ -1105,15 +1161,25 @@ function renderParticipants(){
   const chips = $('partChips');
   if (chips){
     chips.innerHTML = '';
+    const selNow = selectedParticipants();
     approvedParticipants().forEach(p => {
-      const on = !partOff.has(p.id);
+      const on = selNow.includes(p.id);
       const b = mk('button', 'partchip' + (on ? ' on' : ''), (on ? '✓ ' : '') + p.name);
       b.type = 'button';
       b.setAttribute('aria-pressed', String(on));
       b.title = on ? p.name + ' 참가 중 (누르면 제외)' : p.name + ' 제외됨 (누르면 참가)';
       b.addEventListener('click', () => {
-        if (partOff.has(p.id)) partOff.delete(p.id); else partOff.add(p.id);
-        savePartOff(); renderParticipants();
+        const r = act();
+        const curSel = selectedParticipants(r);
+        const next = curSel.includes(p.id)
+          ? curSel.filter(id => id !== p.id)
+          : approvedParticipants().map(x => x.id).filter(id => id === p.id || curSel.includes(id));
+        if (r){ r.participants = next; saveState(); }
+        else {
+          if (partOff.has(p.id)) partOff.delete(p.id); else partOff.add(p.id);
+          savePartOff();
+        }
+        renderParticipants();
         if (ready) renderRoom();
       });
       chips.appendChild(b);
@@ -1175,6 +1241,9 @@ async function refreshParticipants(){
         }
       });
       renderParticipants();
+      renderNewRoomParts();
+      renderDmPicker();
+      if (ready && act()) renderDmThreads(act());
     }
   }catch(e){ /* 구 릴레이이거나 일시 오류면 기본 참가자만 표시 */ }
 }
@@ -1297,11 +1366,11 @@ function ingestDmFeed(list){
   if (p){ p.bound = true; }
   else {
     const q = stripHeader(first.message || '');
-    if (q && !r.dmMsgs[agent].some(m => m.k === 'me' && userTextKey(m.text) === userTextKey(q))){
+    if (q && !(r.dmMsgs[agent] || []).some(m => m.k === 'me' && userTextKey(m.text) === userTextKey(q))){
       if (pushDm(r, agent, {id: 'u:' + first.id, k: 'me', text: q, t: hmOf(first.created_at)})) added++;
     }
   }
-  if (first.status === 'done' && first.reply && !r.dmMsgs[agent].some(m => m.id === 'm:' + first.id)){
+  if (first.status === 'done' && first.reply && !(r.dmMsgs[agent] || []).some(m => m.id === 'm:' + first.id)){
     if (pushDm(r, agent, {id: 'm:' + first.id, k: agent, text: first.reply, t: hmOf(first.replied_at || first.created_at)})) added++;
   }
   return added;
@@ -1356,7 +1425,7 @@ function ingestReplies(items){
     let r = p ? roomOf(p.room) : mainRoom();
     if (!r) return;
     if (p){ p.bound = true; }
-    if (it.reply && !r.dmMsgs[agent].some(m => m.id === 'm:' + it.id || m.text === it.reply)){
+    if (it.reply && !(r.dmMsgs[agent] || []).some(m => m.id === 'm:' + it.id || m.text === it.reply)){
       if (pushDm(r, agent, {id: 'm:' + it.id, k: agent, text: it.reply, t: hmOf(it.created_at)})
           && ready && r.id === cur){
         notifyDm();
@@ -1480,10 +1549,10 @@ async function doSendDm(){
   dmPending.push({room: r.id, agent: a, at: Date.now(), bound: false});
   renderDmThreads(r);
   dmScroll(true);
-  hintDm.textContent = AG[a].short + '에게 보냈습니다 · 답변을 기다리는 중…';
+  hintDm.textContent = agOf(a).short + '에게 보냈습니다 · 답변을 기다리는 중…';
   try{
     await api('/api/muse-chat/send', {method: 'POST', body: JSON.stringify({
-      message: payload, meeting_turns: 1, target: AG[a].target})});
+      message: payload, meeting_turns: 1, target: agOf(a).target})});
     burst();
   }catch(e){
     dmPending = dmPending.filter(p => !(p.room === r.id && p.agent === a && !p.bound));
@@ -1496,20 +1565,49 @@ sendRoomBtn.addEventListener('click', doSendRoom);
 sendDmBtn.addEventListener('click', doSendDm);
 
 /* ================= 1:1 ================= */
-const pcards = [...document.querySelectorAll('.pcard')];
 const targetSel = $('target');
+function renderDmPicker(){
+  const picker = $('picker');
+  if (!picker) return;
+  picker.innerHTML = '';
+  approvedParticipants().forEach(p => {
+    const a = agOf(p.id);
+    const card = mk('button', 'pcard' + (p.id === dmAgent ? ' on' : ''));
+    card.type = 'button';
+    card.dataset.agent = p.id;
+    card.setAttribute('role', 'tab');
+    card.setAttribute('aria-selected', String(p.id === dmAgent));
+    if (a.img){
+      const img = document.createElement('img');
+      img.src = a.img; img.alt = '';
+      card.appendChild(img);
+    }else{
+      card.appendChild(mk('span', 'avatar initial', (a.short || '?').slice(0, 1)));
+    }
+    const pt = mk('span', 'pt');
+    pt.appendChild(mk('b', '', a.name));
+    pt.appendChild(mk('i', '', a.short + ' · ' + a.role));
+    card.appendChild(pt);
+    card.addEventListener('click', () => showAgent(p.id));
+    picker.appendChild(card);
+  });
+}
 function showAgent(a){
   dmAgent = a;
-  targetSel.value = AG[a].target;
-  pcards.forEach(c => {
-    const on = c.dataset.agent === a;
-    c.classList.toggle('on', on);
-    c.setAttribute('aria-selected', String(on));
-  });
-  threadMuse.classList.toggle('hidden', a !== 'muse');
-  threadPickle.classList.toggle('hidden', a !== 'pickle');
-  inputDm.placeholder = AG[a].short + '에게 따로 말하기';
-  dmTo.innerHTML = '<img src="' + AG[a].img + '" alt=""><span>1:1 · ' + AG[a].name + '에게만 보내기</span>';
+  const info = agOf(a);
+  targetSel.value = info.target;
+  renderDmPicker();
+  chatDm.querySelectorAll('.thread').forEach(el =>
+    el.classList.toggle('hidden', el.dataset.agent !== a));
+  if (act()) renderDmThreads(act());
+  inputDm.placeholder = info.short + '에게 따로 말하기';
+  dmTo.innerHTML = '';
+  if (info.img){
+    const img = document.createElement('img');
+    img.src = info.img; img.alt = '';
+    dmTo.appendChild(img);
+  }
+  dmTo.appendChild(mk('span', '', '1:1 · ' + info.name + '에게만 보내기'));
   updateDmHint();
   requestAnimationFrame(() => dmScroll(true));
 }
@@ -1517,10 +1615,9 @@ function updateDmHint(){
   const r = act();
   const waiting = r && dmPending.some(x => !x.bound && x.room === r.id && x.agent === dmAgent);
   hintDm.textContent = waiting
-    ? AG[dmAgent].short + '에게 보냈습니다 · 답변을 기다리는 중…'
-    : AG[dmAgent].short + '과의 1:1 · 회의 발언권에 포함되지 않습니다';
+    ? agOf(dmAgent).short + '에게 보냈습니다 · 답변을 기다리는 중…'
+    : agOf(dmAgent).short + '과의 1:1 · 회의 발언권에 포함되지 않습니다';
 }
-pcards.forEach(c => c.addEventListener('click', () => showAgent(c.dataset.agent)));
 
 /* ================= 테마 ================= */
 const themes = ['auto', 'light', 'dark'];
@@ -1610,8 +1707,28 @@ async function boot(){
 }
 window.addEventListener('beforeunload', () => { clearTimeout(saveT); writeState(); });
 
+/* 하단 공백 방지: 실제 보이는 화면 높이에 앱 높이를 맞춘다.
+   키보드가 올라오면 visualViewport가 줄어 입력바가 키보드 위에 붙고,
+   내리면 화면 끝까지 다시 채운다. 데스크톱 프레임(900px 이상)은 건드리지 않는다. */
+function fitViewport(){
+  const dev = $('app');
+  if (!dev) return;
+  if (window.innerWidth >= 900 || !window.visualViewport){
+    dev.style.height = '';
+    return;
+  }
+  dev.style.height = Math.round(window.visualViewport.height) + 'px';
+}
+if (window.visualViewport){
+  window.visualViewport.addEventListener('resize', fitViewport);
+}
+window.addEventListener('resize', fitViewport);
+window.addEventListener('orientationchange', () => setTimeout(fitViewport, 120));
+fitViewport();
+
 loadState();
 applyTheme();
+renderDmPicker();
 renderSidebar();
 ready = false;
 if (token()){ boot(); } else { showLogin(); }

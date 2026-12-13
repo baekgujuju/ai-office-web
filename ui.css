@@ -440,3 +440,13 @@
   .partname{font-size:13px;font-weight:700;flex:1;min-width:0;overflow:hidden;
     text-overflow:ellipsis;white-space:nowrap}
   .applybtn.small,.endbtn.small{min-height:36px;padding:0 12px;font-size:12px}
+
+  /* 새 안건 폼 참가자 선택 + DM 카드 3명 이상 */
+  .newrow{flex-direction:column;gap:6px}
+  .newrowline{display:flex;gap:6px}
+  .newrow .invlab{margin:4px 0 0}
+  .picker{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+  .pcard .avatar.initial{width:34px;height:34px;flex:none}
+  .pcard.on{box-shadow:0 0 0 2px #f59e0b,var(--shadow2)}
+  .pcard[data-agent="muse"].on{box-shadow:0 0 0 2px var(--accent),var(--shadow2)}
+  .pcard[data-agent="pickle"].on{box-shadow:0 0 0 2px var(--mint),var(--shadow2)}
