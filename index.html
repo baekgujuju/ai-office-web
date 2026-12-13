@@ -277,7 +277,8 @@ function stripHeader(message){
   /* 직전 대화 배달분은 화면에서 빼고 새 말씀만 남긴다 */
   const t = raw.match(/^\[직전 대화\][\s\S]*?\n\n\[새 말씀\]\n([\s\S]*)$/);
   if (t) return stripHeader(t[1]);
-  return raw;
+  /* 기록 조회 안내는 에이전트용, 화면에서 뺀다 */
+  return raw.replace(/\n\n\[안내\] 직전 대화가 필요하면[\s\S]*$/, '');
 }
 function userTextKey(s){ return String(s || '').split('\n\n[첨부')[0].trim(); }
 
