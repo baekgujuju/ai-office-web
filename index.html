@@ -61,7 +61,7 @@
           <button class="applybtn" id="newRoomAdd">추가</button>
         </div>
       </div>
-      <div class="hintline">안건방 목록은 이 기기에 저장됩니다</div>
+      <div class="hintline">안건방 목록은 이 기기와 서버에 함께 저장됩니다</div>
     </div>
   </aside>
   <div class="backdrop" id="backdrop" aria-hidden="true"></div>
@@ -297,7 +297,7 @@ function newRoomObj(name, id){
   return {id: id || uid('r'), name: name || '새 안건', pinned: false,
     turns: 6, custom: false, spoken: 0, counts: {muse: 0, pickle: 0},
     ended: false, pending: false, pendingSince: 0, nextOnServer: null, meetId: null,
-    participants: null,
+    participants: null, upd: Date.now(),
     lastMeetAt: 0, msgs: [], dmMsgs: {muse: [], pickle: []},
     unseen: 0, scrollTop: 0, typingEl: null, typingWho: null};
 }
@@ -310,6 +310,7 @@ function roomData(r){
   Object.keys(r.dmMsgs || {}).forEach(k => { dm[k] = (r.dmMsgs[k] || []).slice(-MAX_MSGS); });
   return {id: r.id, name: r.name, pinned: !!r.pinned, turns: r.turns, custom: !!r.custom,
     spoken: r.spoken, counts: r.counts, ended: !!r.ended, lastMeetAt: r.lastMeetAt,
+    upd: r.upd || 0,
     participants: Array.isArray(r.participants) ? r.participants : null,
     queuedText: r.queuedText || null,
     msgs: r.msgs.slice(-MAX_MSGS), dmMsgs: dm};
@@ -338,9 +339,20 @@ function saveState(){ clearTimeout(saveT); saveT = setTimeout(writeState, 300); 
    썸네일 미리보기는 기기 로컬에만 두고 동기화본에서는 뺀다. */
 const LS_SYNC_AT = 'aiOffice.roomsSyncAt.v1';
 let syncTimer = null, lastSyncHash = '', suppressSync = false;
+function leanAtts(atts){
+  /* 미리보기(data:/blob:)는 기기 로컬에만 두고, 서버본에는 첨부 id·서버 URL만 남긴다 */
+  return (atts || []).map(a => {
+    const o = {name: a.name || '첨부', size: a.size || 0, isImg: !!a.isImg};
+    const aid = a.aid || a.uploadId;
+    if (aid) o.aid = aid;
+    const url = a.url && /^https?:/i.test(a.url) ? a.url : null;
+    if (url) o.url = url;
+    if (a.mime) o.mime = a.mime;
+    return o;
+  });
+}
 function roomsSyncData(){
-  const strip = m => Object.assign({}, m,
-    {atts: (m.atts || []).map(a => ({name: a.name, size: a.size, isImg: a.isImg}))});
+  const strip = m => Object.assign({}, m, {atts: leanAtts(m.atts)});
   return {v: 1, cur: cur, sentMap: sentMap, rooms: rooms.map(r => {
     const d = roomData(r);
     d.msgs = d.msgs.map(strip);
@@ -367,21 +379,106 @@ function scheduleRoomsSync(){
   }, 2000);
 }
 async function syncRoomsFromServer(){
-  if (!token()) return;
+  if (!token()) return 0;
   try{
     const d = await api('/api/rooms-sync');
-    const sync = d && d.sync;
-    if (!sync || !sync.data || !Array.isArray(sync.data.rooms) || !sync.data.rooms.length) return;
-    const localAt = Number(localStorage.getItem(LS_SYNC_AT) || 0);
-    if (sync.updated_at <= localAt) return;
+    const root = roomsSyncRoot(d);
+    if (!root || !Array.isArray(root.data.rooms) || !root.data.rooms.length) return 0;
+    const localAt = normAt(localStorage.getItem(LS_SYNC_AT));
+    if (root.updatedAt && localAt && normAt(root.updatedAt) <= localAt) return 0;
     suppressSync = true;
-    applyRoomsData(sync.data);
-    if (sync.data.sentMap) sentMap = sync.data.sentMap;
+    const changed = mergeRoomsData(root.data);
+    if (root.data.sentMap && typeof root.data.sentMap === 'object')
+      sentMap = Object.assign({}, root.data.sentMap, sentMap);
+    if (changed){
+      if (ready && act()) mountRoom(cur);
+      lastSyncHash = '';
+    }
     writeState();
     suppressSync = false;
-    lastSyncHash = JSON.stringify(roomsSyncData());
-    try{ localStorage.setItem(LS_SYNC_AT, String(sync.updated_at)); }catch(e){}
-  }catch(e){ suppressSync = false; }
+    if (changed) scheduleRoomsSync();
+    if (root.updatedAt) try{ localStorage.setItem(LS_SYNC_AT, String(root.updatedAt)); }catch(e){}
+    return changed;
+  }catch(e){ suppressSync = false; return 0; }
+}
+
+/* 서버 응답 모양이 바뀌어도 읽을 수 있게: {sync:{data,updated_at}} / {data:{rooms}} / {rooms:[…]} */
+function normAt(v){
+  /* updated_at이 초/밀리초 어느 단위로 와도 비교되게 초로 맞춘다 */
+  const n = Number(v || 0);
+  return n > 1e11 ? n / 1000 : n;
+}
+function roomsSyncRoot(d){
+  if (!d || typeof d !== 'object') return null;
+  const stack = [d.sync, d, d.sync && d.sync.data];
+  for (const c of stack){
+    if (!c || typeof c !== 'object') continue;
+    if (c.data && Array.isArray(c.data.rooms))
+      return {data: c.data, updatedAt: Number(c.updated_at || (d.sync && d.sync.updated_at) || 0)};
+    if (Array.isArray(c.rooms))
+      return {data: c, updatedAt: Number(c.updated_at || d.updated_at || 0)};
+  }
+  return null;
+}
+function msgKey(m){
+  if (!m) return '';
+  return m.id ? String(m.id) : (m.k + '|' + (m.text || '') + '|' + (m.t || ''));
+}
+function mergeMsgList(base, extra){
+  const out = (base || []).slice();
+  const seen = new Set(out.map(msgKey));
+  (extra || []).forEach(m => {
+    const k = msgKey(m);
+    if (!k || seen.has(k)) return;
+    seen.add(k);
+    out.push(m);
+  });
+  return out.slice(-MAX_MSGS);
+}
+function mergeRoomsData(remote){
+  /* 서버본과 이 기기본을 방 id 기준으로 병합한다.
+     - 대화는 양쪽에만 있는 말풍선을 모두 남긴다(로컬 저장 유실 방지)
+     - 방 상태(이름·핀·발언권·종료)는 더 최근에 바뀐 쪽(upd)을 따른다 */
+  let changed = 0;
+  (remote.rooms || []).forEach(rr => {
+    if (!rr || !rr.id) return;
+    const local = roomOf(rr.id);
+    if (!local){
+      const n = Object.assign(newRoomObj(rr.name || '새 안건', rr.id), rr, {
+        pending: false, typingEl: null, typingWho: null, unseen: 0, scrollTop: 0,
+        counts: rr.counts || {muse: 0, pickle: 0}, msgs: rr.msgs || [],
+        dmMsgs: rr.dmMsgs || {muse: [], pickle: []}});
+      rooms.push(n);
+      changed++;
+      return;
+    }
+    const remoteNewer = Number(rr.upd || 0) > Number(local.upd || 0);
+    const beforeSig = JSON.stringify(local.msgs);
+    local.msgs = mergeMsgList(local.msgs, rr.msgs);
+    const dm = {};
+    new Set([...Object.keys(local.dmMsgs || {}), ...Object.keys(rr.dmMsgs || {})]).forEach(k => {
+      dm[k] = mergeMsgList((local.dmMsgs || {})[k], (rr.dmMsgs || {})[k]);
+    });
+    local.dmMsgs = dm;
+    let dirty = JSON.stringify(local.msgs) !== beforeSig;
+    if (remoteNewer){
+      ['name', 'pinned', 'turns', 'custom', 'spoken', 'ended', 'lastMeetAt', 'participants', 'queuedText']
+        .forEach(k => {
+          if (rr[k] === undefined) return;
+          if (JSON.stringify(rr[k]) === JSON.stringify(local[k])) return;
+          local[k] = rr[k];
+          dirty = true;
+        });
+      if (rr.counts && JSON.stringify(rr.counts) !== JSON.stringify(local.counts)){
+        local.counts = rr.counts;
+        dirty = true;
+      }
+      local.upd = Number(rr.upd || 0);
+    }
+    if (dirty) changed++;
+  });
+  canonicalize();
+  return changed;
 }
 
 function applyRoomsData(data){
@@ -420,21 +517,82 @@ function loadState(){
 /* ================= 말풍선 ================= */
 function attFiles(list){
   const wrap = mk('div', 'afiles');
-  list.forEach(a => {
-    const src = a.thumb || a.url;
-    if (a.isImg && src){
-      const img = mk('img', 'athumb');
-      img.src = src; img.alt = a.name || '첨부 사진';
-      wrap.appendChild(img);
-    }else{
-      const row = mk('div', 'afile');
-      row.appendChild(mk('span', 'afi', a.isImg ? '🖼' : '📄'));
-      row.appendChild(mk('span', 'afn', a.name || '첨부 파일'));
-      row.appendChild(mk('span', 'afs', fmtSize(a.size)));
-      wrap.appendChild(row);
-    }
-  });
+  (list || []).forEach(a => wrap.appendChild(attItem(a)));
   return wrap;
+}
+function attRemote(a){
+  if (a.url && /^https?:/i.test(a.url)) return a.url;
+  if (a.aid || a.uploadId) return CFG.RELAY_URL + '/api/attachments/' + encodeURIComponent(a.aid || a.uploadId);
+  return null;
+}
+async function loadRemoteAtt(a, remote){
+  /* 첨부 원본은 인증이 필요해 <img src>로 바로 못 뜨다. 세션 헤더로 받아 blob/data URL로 바꿔 표시 */
+  if (!remote) return null;
+  if (a._src) return a._src;
+  try{
+    const res = await fetch(remote, {headers: {'Authorization': 'Bearer ' + token()}});
+    if (!res.ok) return null;
+    const ct = (res.headers.get('content-type') || '').toLowerCase();
+    if (ct.indexOf('json') >= 0){
+      const d = await res.json().catch(() => null);
+      const info = attInfo(d) || {};
+      const b64 = d && (d.data_b64 || d.base64);
+      if (typeof b64 === 'string' && b64){
+        a.mime = a.mime || info.mime || d.mime || '';
+        a._src = 'data:' + (a.mime || 'application/octet-stream') + ';base64,' + b64;
+        return a._src;
+      }
+      return null;
+    }
+    const blob = await res.blob();
+    a._blob = blob;
+    if (!a.size) a.size = blob.size;
+    if (!a.mime) a.mime = blob.type || '';
+    a._src = URL.createObjectURL(blob);
+    return a._src;
+  }catch(e){ return null; }
+}
+async function downloadAtt(a, remote, local){
+  const src = a._src || (remote ? await loadRemoteAtt(a, remote) : null) || local;
+  if (!src) return;
+  const link = mk('a');
+  link.href = src;
+  link.download = a.name || '첨부';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+function attItem(a){
+  const local = a.thumb || (a.url && /^(data:|blob:)/i.test(a.url) ? a.url : null);
+  const remote = attRemote(a);
+  if (a.isImg && local){
+    const img = mk('img', 'athumb');
+    img.src = local; img.alt = a.name || '첨부 사진';
+    return img;
+  }
+  const row = mk('div', 'afile');
+  row.appendChild(mk('span', 'afi', a.isImg ? '🖼' : '📄'));
+  row.appendChild(mk('span', 'afn', a.name || '첨부 파일'));
+  row.appendChild(mk('span', 'afs', fmtSize(a.size)));
+  if (remote || local){
+    row.classList.add('dl');
+    row.addEventListener('click', () => downloadAtt(a, remote, local));
+  }
+  if (remote && !local){
+    loadRemoteAtt(a, remote).then(src => {
+      if (!src) return;
+      const isImg = /^image\//i.test(a.mime || (a._blob && a._blob.type) || '');
+      if (isImg){
+        const img = mk('img', 'athumb');
+        img.src = src; img.alt = a.name || '첨부 사진';
+        row.replaceWith(img);
+      }else if (a.size){
+        const sz = row.querySelector('.afs');
+        if (sz) sz.textContent = fmtSize(a.size);
+      }
+    });
+  }
+  return row;
 }
 function meNode(text, time, atts, quote){
   const d = mk('div', 'msg me');
@@ -457,7 +615,7 @@ function avatarNode(a){
   if (a.img){ const img = mk('img', 'avatar'); img.src = a.img; img.alt = a.name; return img; }
   return mk('div', 'avatar initial', (a.short || '?').slice(0, 1));
 }
-function agentNode(sp, text, badge, time){
+function agentNode(sp, text, badge, time, atts){
   const a = agOf(sp);
   const d = mk('div', 'msg ' + a.cls);
   const img = avatarNode(a);
@@ -471,6 +629,7 @@ function agentNode(sp, text, badge, time){
   rb.addEventListener('click', () => setReplyTarget(sp, text));
   meta.appendChild(rb);
   const b = mk('div', 'bubble', text);
+  if (atts && atts.length) b.appendChild(attFiles(atts));
   w.appendChild(meta); w.appendChild(b); d.appendChild(img); d.appendChild(w);
   return d;
 }
@@ -492,7 +651,7 @@ function dayNode(text){ return mk('div', 'day', text); }
 function nodeOf(m){
   if (m.k === 'me') return meNode(m.text, m.t, m.atts, m.quote);
   if (m.k === 'sys') return sysNode(m.text, m.warn);
-  const d = agentNode(m.k, m.text, m.badge, m.t);
+  const d = agentNode(m.k, m.text, m.badge, m.t, m.atts);
   d.dataset.agent = m.k;
   d.dataset.text = (m.text || '').slice(0, 600);
   return d;
@@ -509,6 +668,7 @@ function emptyNode(r){
 function pushMsg(r, m){
   if (m.id && r.msgs.some(x => x.id === m.id)) return false;
   r.msgs.push(m);
+  r.upd = Date.now();
   if (r.msgs.length > MAX_MSGS) r.msgs.splice(0, r.msgs.length - MAX_MSGS);
   if (ready && r.id === cur){
     chatRoom.appendChild(nodeOf(m));
@@ -522,6 +682,7 @@ function pushDm(r, agent, m){
   const list = r.dmMsgs[agent];
   if (m.id && list.some(x => x.id === m.id)) return false;
   list.push(m);
+  r.upd = Date.now();
   if (list.length > MAX_MSGS) list.splice(0, list.length - MAX_MSGS);
   if (ready && r.id === cur) renderDmThreads(r);
   saveState();
@@ -610,6 +771,7 @@ function saveName(r, value){
   let v = String(value == null ? '' : value).trim();
   if (v){
     r.name = v.slice(0, 40);
+    r.upd = Date.now();
     if (r.id === cur){ roomNow.textContent = r.name; updateCbar(); }
     const d = chatRoom.querySelector('.day');
     if (r.id === cur && d) d.textContent = dayText(r);
@@ -619,6 +781,7 @@ function saveName(r, value){
 }
 function togglePin(r){
   r.pinned = !r.pinned;
+  r.upd = Date.now();
   rooms.splice(rooms.indexOf(r), 1);
   rooms.unshift(r);
   canonicalize();
@@ -634,6 +797,7 @@ function moveRoom(r, dir){
   }
   if (j < 0) return;
   const t = ord[i]; ord[i] = ord[j]; ord[j] = t;
+  r.upd = Date.now();
   rooms.splice(0, rooms.length, ...ord);
   renderSidebar(); saveState();
 }
@@ -972,10 +1136,10 @@ function cancelOnServer(r){
 function endMeeting(via){
   const r = act(); if (!r || r.ended) return;
   const left = Math.max(0, totalTurns(r) - r.spoken);
-  if (r.meetId) ignoredMeetings.add(r.meetId);
-  cancelOnServer(r);
+  if (r.meetId){ ignoredMeetings.add(r.meetId); cancelOnServer(r); r.meetId = null; }
   cancelTyping(r);
   r.pending = false; r.nextOnServer = null; r.ended = true;
+  r.upd = Date.now();
   r.spoken = Math.max(r.spoken, totalTurns(r));
   pushMsg(r, {id: uid('l:'), k: 'sys', text: via === 'keyword'
     ? '‘회의 종료’ — 남은 발언권 ' + left + '회를 정리하고 회의를 끝냈습니다.'
@@ -985,6 +1149,7 @@ function endMeeting(via){
 }
 function setTurns(n, custom){
   const r = act(); if (!r) return;
+  r.upd = Date.now();
   r.custom = !!custom;
   if (r.ended){
     r.ended = false; r.spoken = 0; r.counts = {muse: 0, pickle: 0}; r.turns = n;
@@ -994,7 +1159,7 @@ function setTurns(n, custom){
   }
   if (n === r.turns){ markSeg(); updateRoomHint(); return; }
   if (n * Math.max(1, selectedParticipants(r).length) < r.spoken){
-    if (r.meetId) ignoredMeetings.add(r.meetId);
+    if (r.meetId){ ignoredMeetings.add(r.meetId); cancelOnServer(r); r.meetId = null; }
     cancelTyping(r);
     r.pending = false; r.nextOnServer = null;
     r.turns = n; r.spoken = 0; r.counts = {muse: 0, pickle: 0};
@@ -1160,8 +1325,24 @@ function fileToB64(file){
     rd.readAsDataURL(file);
   });
 }
+function attInfo(resp){
+  /* 서버 응답 키가 id/aid·url/href 어느 쪽이어도 받아낸다(스펙에 응답 스키마가 비어 있음) */
+  const roots = [resp, resp && resp.attachment, resp && resp.item, resp && resp.file, resp && resp.data];
+  let id = null, url = null;
+  for (const o of roots){
+    if (typeof o === 'string'){ id = id || o; continue; }
+    if (!o || typeof o !== 'object') continue;
+    id = id || o.id || o.aid || o.attachment_id || o.attachmentId || o.key || null;
+    url = url || o.url || o.href || o.download_url || o.downloadUrl || o.src || null;
+  }
+  if (!id && url) id = String(url).split('/').pop();
+  if (!url && id) url = CFG.RELAY_URL + '/api/attachments/' + encodeURIComponent(id);
+  return id ? {id: String(id), url: url} : null;
+}
 async function uploadAttachments(atts){
+  let done = 0;
   for (const a of atts || []){
+    if (done >= 10) break;   // 서버 attachments 상한(10건)
     try{
       let b64, mime = (a.file && a.file.type) || 'application/octet-stream';
       if (a.isImg && a.file){
@@ -1172,15 +1353,25 @@ async function uploadAttachments(atts){
         if (a.file.size > 2000000) continue;   // 2MB 초과 파일은 이름만 전달
         b64 = await fileToB64(a.file);
       }else continue;
+      if (!b64 || b64.length > 2700000) continue;   // 서버 data_b64 상한(2.8M) 안쪽
       const d = await api('/api/attachments', {method: 'POST', body: JSON.stringify({
-        name: a.name, mime: mime, data_b64: b64})});
-      a.uploadId = d.id;
-    }catch(e){ /* 업로드 실패 시 이름만 전달 */ }
+        name: String(a.name || '첨부').slice(0, 200), mime: String(mime).slice(0, 100), data_b64: b64})});
+      const info = attInfo(d);
+      if (info){
+        a.uploadId = info.id;
+        a.mime = mime;
+        a.srvUrl = info.url;
+        done++;
+      }
+    }catch(e){ /* 업로드 실패 시 이름·용량만 전달 */ }
   }
   return (atts || []).filter(a => a.uploadId).map(a => a.uploadId);
 }
 const displayAtts = atts => (atts || []).map(a =>
-  ({name: a.name, size: a.size, isImg: a.isImg, url: a.url, thumb: a.thumb}));
+  ({name: a.name, size: a.size, isImg: a.isImg,
+    url: a.srvUrl || (/^https?:/i.test(a.url || '') ? a.url : null),
+    thumb: a.thumb, mime: a.mime || (a.file && a.file.type) || '',
+    aid: a.uploadId || a.aid || null}));
 
 /* ================= 입력 ================= */
 function autoGrow(t){ t.style.height = 'auto'; t.style.height = Math.min(120, t.scrollHeight) + 'px'; }
@@ -1311,7 +1502,7 @@ function renderParticipants(){
         const next = curSel.includes(p.id)
           ? curSel.filter(id => id !== p.id)
           : approvedParticipants().map(x => x.id).filter(id => id === p.id || curSel.includes(id));
-        if (r){ r.participants = next; saveState(); }
+        if (r){ r.participants = next; r.upd = Date.now(); saveState(); }
         else {
           if (partOff.has(p.id)) partOff.delete(p.id); else partOff.add(p.id);
           savePartOff();
@@ -1458,6 +1649,25 @@ function inviteText(tokenValue){
 })();
 
 /* ================= 실데이터 반영 ================= */
+function attsFromFeed(v){
+  /* 피드가 첨부를 id 배열·객체 배열 어느 쪽으로 줘도 말풍선에 붙인다 */
+  const arr = Array.isArray(v) ? v : (v ? [v] : []);
+  const out = [];
+  arr.forEach(x => {
+    if (!x) return;
+    if (typeof x === 'string'){ out.push({aid: x, name: '첨부', isImg: false, size: 0}); return; }
+    const mime = x.mime || x.content_type || x.contentType || x.type || '';
+    out.push({
+      aid: x.id || x.aid || x.attachment_id || x.attachmentId || null,
+      url: x.url || x.href || x.download_url || null,
+      name: x.name || x.filename || '첨부',
+      mime: mime,
+      size: x.size || 0,
+      isImg: /^image\//i.test(mime)
+    });
+  });
+  return out.length ? out : null;
+}
 function matchRoomPending(q){
   const now = Date.now();
   const live = roomPending.filter(p => !p.bound && now - p.at < 10 * 60 * 1000);
@@ -1477,7 +1687,8 @@ function ingestMeeting(r, mid, list, initial){
     if (it.turn_index === 1){
       const q = stripHeader(it.message || '');
       if (q && !r.msgs.some(m => m.k === 'me' && userTextKey(m.text) === userTextKey(q))){
-        if (pushMsg(r, {id: 'u:' + it.id, k: 'me', text: q, t: hmOf(it.created_at)})) added++;
+        if (pushMsg(r, {id: 'u:' + it.id, k: 'me', text: q, t: hmOf(it.created_at),
+          atts: attsFromFeed(it.attachments)})) added++;
       }
     }
     if (it.status === 'done' && it.reply && !r.msgs.some(m => m.id === 'm:' + it.id)){
@@ -1489,7 +1700,8 @@ function ingestMeeting(r, mid, list, initial){
         badge = '발언 ' + r.counts[sp] + '/' + r.turns;
       }
       if (pushMsg(r, {id: 'm:' + it.id, k: sp, text: it.reply,
-        t: hmOf(it.replied_at || it.created_at), badge: badge})) added++;
+        t: hmOf(it.replied_at || it.created_at), badge: badge,
+        atts: attsFromFeed(it.attachments)})) added++;
     }
   });
   const created = new Date(list[0].created_at || 0).getTime();
@@ -1524,11 +1736,13 @@ function ingestDmFeed(list){
   else {
     const q = stripHeader(first.message || '');
     if (q && !(r.dmMsgs[agent] || []).some(m => m.k === 'me' && userTextKey(m.text) === userTextKey(q))){
-      if (pushDm(r, agent, {id: 'u:' + first.id, k: 'me', text: q, t: hmOf(first.created_at)})) added++;
+      if (pushDm(r, agent, {id: 'u:' + first.id, k: 'me', text: q, t: hmOf(first.created_at),
+        atts: attsFromFeed(first.attachments)})) added++;
     }
   }
   if (first.status === 'done' && first.reply && !(r.dmMsgs[agent] || []).some(m => m.id === 'm:' + first.id)){
-    if (pushDm(r, agent, {id: 'm:' + first.id, k: agent, text: first.reply, t: hmOf(first.replied_at || first.created_at)})) added++;
+    if (pushDm(r, agent, {id: 'm:' + first.id, k: agent, text: first.reply,
+      t: hmOf(first.replied_at || first.created_at), atts: attsFromFeed(first.attachments)})) added++;
   }
   return added;
 }
@@ -1583,7 +1797,8 @@ function ingestReplies(items){
     if (!r) return;
     if (p){ p.bound = true; }
     if (it.reply && !(r.dmMsgs[agent] || []).some(m => m.id === 'm:' + it.id || m.text === it.reply)){
-      if (pushDm(r, agent, {id: 'm:' + it.id, k: agent, text: it.reply, t: hmOf(it.created_at)})
+      if (pushDm(r, agent, {id: 'm:' + it.id, k: agent, text: it.reply, t: hmOf(it.created_at),
+        atts: attsFromFeed(it.attachments)})
           && ready && r.id === cur){
         notifyDm();
       }
@@ -1624,7 +1839,7 @@ async function pollReplies(){
     return false;
   }
 }
-let feedTimer = null, replyTimer = null, shown = true;
+let feedTimer = null, replyTimer = null, shown = true, lastPullAt = 0;
 function startPolling(){
   stopPolling();
   feedTimer = setInterval(() => { if (shown){ pollFeed(false); refreshParticipants(); } }, 10000);
@@ -1636,7 +1851,14 @@ function stopPolling(){
 }
 document.addEventListener('visibilitychange', () => {
   shown = document.visibilityState === 'visible';
-  if (shown && booted){ pollFeed(false); pollReplies(); }
+  if (shown && booted){
+    /* 다른 기기에서 바꾼 안건방·대화를 돌아올 때 한 번 당겨온다 */
+    if (Date.now() - lastPullAt > 60000){
+      lastPullAt = Date.now();
+      syncRoomsFromServer().catch(() => {});
+    }
+    pollFeed(false); pollReplies();
+  }
   if (shown) startPolling(); else stopPolling();
 });
 function burst(){
@@ -1704,10 +1926,10 @@ async function doSendRoom(){
     scrollRoom(true); return;
   }
   const atts = takeAttach('room');
+  const shown = displayAtts(atts);
 
   if (!resendNoPush)
-    pushMsg(r, {id: uid('l:'), k: 'me', text: text, t: nowHM(),
-      atts: displayAtts(atts),
+    pushMsg(r, {id: uid('l:'), k: 'me', text: text, t: nowHM(), atts: shown,
       quote: replyTarget ? {agent: replyTarget.agent,
         snippet: replyTarget.text.replace(/\s+/g, ' ').slice(0, 90)} : null});
   resendNoPush = false;
@@ -1719,6 +1941,7 @@ async function doSendRoom(){
     /* 끼어든 말씀 우선: 진행 중 회의의 남은 턴은 취소하고 새 말씀으로 이어간다 */
     ignoredMeetings.add(r.meetId);
     cancelOnServer(r);
+    r.meetId = null;
     r.pending = false; r.nextOnServer = null;
     cancelTyping(r);
   }
@@ -1740,6 +1963,14 @@ async function doSendRoom(){
     setReplyTarget(null);
   }
   const uploadIds = await uploadAttachments(atts);
+  shown.forEach((s, i) => {
+    const src = atts[i];
+    if (src && src.uploadId){
+      s.aid = src.uploadId;
+      if (src.srvUrl) s.url = src.srvUrl;
+      if (src.mime) s.mime = src.mime;
+    }
+  });
   const payload = buildPayload(payloadText, atts);
   r.pending = true; r.pendingSince = Date.now(); r.nextOnServer = null;
   roomPending = roomPending.filter(p => !p.bound);
@@ -1765,9 +1996,20 @@ async function doSendDm(){
   const atts = takeAttach('dm');
   if (!text && !atts.length) return;
 
-  pushDm(r, a, {id: uid('l:'), k: 'me', text: text, t: nowHM(), atts: displayAtts(atts)});
+  const mine = {id: uid('l:'), k: 'me', text: text, t: nowHM(), atts: displayAtts(atts)};
+  pushDm(r, a, mine);
   inputDm.value = ''; autoGrow(inputDm); refreshSend('dm');
   const uploadIds = await uploadAttachments(atts);
+  if (mine.atts){
+    mine.atts.forEach((s, i) => {
+      const src = atts[i];
+      if (src && src.uploadId){
+        s.aid = src.uploadId;
+        if (src.srvUrl) s.url = src.srvUrl;
+        if (src.mime) s.mime = src.mime;
+      }
+    });
+  }
   const payload = buildPayload(text, atts);
   dmPending = dmPending.filter(p => !p.bound);
   dmPending.push({room: r.id, agent: a, at: Date.now(), bound: false});
@@ -1904,6 +2146,7 @@ async function boot(){
   try{ firstHydrate = !localStorage.getItem(LS_ROOMS); }catch(e){ firstHydrate = true; }
   loadState();
   await syncRoomsFromServer();
+  lastPullAt = Date.now();
   $('login').classList.add('hidden');
   $('app').classList.remove('hidden');
   ready = false;
@@ -2038,6 +2281,8 @@ window.__office = {
   mountRoom: mountRoom, showTab: showTab, showAgent: showAgent,
   setTurns: setTurns, endMeeting: endMeeting, addRoom: addRoom,
   pollNow: () => { pollFeed(false); pollReplies(); },
+  roomsSync: syncRoomsFromServer, roomsData: roomsSyncData,
+  uploadAttachments: uploadAttachments, attsFromFeed: attsFromFeed,
   save: writeState
 };
 })();
