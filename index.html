@@ -1946,7 +1946,8 @@ function ingestFeed(items, initial){
     if (hit){ sentMap[mid] = hit.room; hit.bound = true; }
     /* 회의(2턴 이상)와 답글만 회의실로. 1:1 개별대화도 participants가 있어 구분 필요 */
     else if ((first.max_turns || 1) > 1
-        || String(first.message || '').startsWith('[답글]')) sentMap[mid] = MAIN_ID;
+        || String(first.message || '').startsWith('[답글]')
+        || String(first.message || '').startsWith('[공지]')) sentMap[mid] = MAIN_ID;
     else sentMap[mid] = '__dm__';
   });
   const mids = [...groups.keys()].sort((a, b) =>
@@ -1958,7 +1959,8 @@ function ingestFeed(items, initial){
     /* 예전에 개별대화가 회의실로 잘못 분류돼 들어간 경우 바로잡고 말풍선 제거 */
     const firstIt = list[0];
     const isDmItem = (firstIt.max_turns || 1) <= 1
-      && !String(firstIt.message || '').startsWith('[답글]');
+      && !String(firstIt.message || '').startsWith('[답글]')
+      && !String(firstIt.message || '').startsWith('[공지]');
     if (dest !== '__dm__' && isDmItem
         && !roomPending.some(p => p.bound && p.room === dest
             && userTextKey(stripHeader(firstIt.message || '')) === userTextKey(p.text))){
