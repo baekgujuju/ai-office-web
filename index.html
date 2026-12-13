@@ -627,7 +627,8 @@ sList.addEventListener('click', e => {
 
 /* ================= 새 안건 ================= */
 const newRoomBtn = $('newRoomBtn'), newRow = $('newRow'), newRoomInput = $('newRoomInput'), newRoomAdd = $('newRoomAdd');
-let newRoomSel = null;   // 새 안건 폼에서 고른 참가자 id 배열
+let newRoomSel = null;   // 새 안건 폼에서 고른 참가자 id 배열 (기본값: 승인된 전원)
+let newRoomTouched = false;
 function addRoom(name, participants){
   const r = newRoomObj(name);
   if (Array.isArray(participants) && participants.length) r.participants = participants;
@@ -656,6 +657,7 @@ newRoomBtn.addEventListener('click', () => {
   if (showing){
     newRoomInput.value = '';
     newRoomSel = approvedParticipants().map(p => p.id);
+    newRoomTouched = false;
     renderNewRoomParts();
     refreshParticipants();
     /* 참가자부터 고르게 이름 입력에 자동 포커스하지 않는다(키보드·확대 방지) */
@@ -1237,6 +1239,7 @@ function renderNewRoomParts(){
     b.type = 'button';
     b.setAttribute('aria-pressed', String(on));
     b.addEventListener('click', () => {
+      newRoomTouched = true;
       newRoomSel = on ? newRoomSel.filter(id => id !== p.id) : [...newRoomSel, p.id];
       renderNewRoomParts();
     });
@@ -1353,6 +1356,7 @@ async function refreshParticipants(){
         }
       });
       renderParticipants();
+      if (!newRoomTouched) newRoomSel = approvedParticipants().map(p => p.id);
       renderNewRoomParts();
       renderDmPicker();
       if (ready && act()) renderDmThreads(act());
