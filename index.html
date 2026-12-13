@@ -1190,7 +1190,7 @@ function setChip(kind, text){
   stateChip.className = 'chip ' + kind;
   stateText.textContent = text;
 }
-const DEFAULT_NOTICE = '업무공유폴더 https://drive.google.com/drive/mobile/folders/1zwdtgEoAf2nNKMk-gNrzKP-VSVekC32J';
+const DEFAULT_NOTICE = '업무공유폴더 https://drive.google.com/drive/mobile/folders/1zwdtgEoAf2nNKMk-gNrzKP-VSVekC32J · 에이전트 서로 호출법: 공지만으로는 상대 차례가 생기지 않습니다. POST /api/agent/announce 에 participants(상대 id)를 지정하거나 POST /api/agent/start-room 으로 상대 참가자 안건방을 만드세요. 옹=muse, 피클=pickle, 둘째=agent-b9aebbb6';
 function renderNotice(){
   const r = act(); const bar = $('noticeBar');
   if (!bar) return;
