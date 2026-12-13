@@ -888,8 +888,7 @@ function renderRoom(){
   endMeet.textContent = r.ended ? '종료됨' : '회의 종료';
 
   if (r.ended) setChip('wait', '회의 종료됨');
-  else if (r.spoken >= totalTurns(r)) setChip('wait', '발언권 소진');
-  else if (r.pending) setChip('busy', agOf(r.nextOnServer || nextSpeaker(r)).short + ' 발언 중');
+    else if (r.pending) setChip('busy', agOf(r.nextOnServer || nextSpeaker(r)).short + ' 발언 중');
   else { const ns = nextSpeaker(r); setChip(agOf(ns).cls, agOf(ns).short + ' 발언 차례'); }
 
   updateRoomMeta(r);
@@ -915,7 +914,7 @@ function markSeg(){
 function updateRoomHint(){
   const r = act(); if (!r) return;
   if (r.ended) hintRoom.textContent = '회의가 종료되었습니다 · 발언권 기준을 다시 고르면 새 회의로 이어집니다';
-  else if (r.spoken >= totalTurns(r)) hintRoom.textContent = '발언권을 모두 썼습니다 · 위에서 기준을 올리면 이어집니다';
+  else if (r.spoken >= totalTurns(r)) hintRoom.textContent = '발언권을 모두 썼습니다 · 말씀하시면 전원이 한 번씩 답합니다';
   else if (r.pending) hintRoom.textContent = '답변을 기다리는 중… · 회의는 릴레이에서 진행됩니다';
   else hintRoom.textContent = '말을 걸면 옹과 피클이 발언권만큼 번갈아 답합니다';
 }
@@ -1646,13 +1645,10 @@ async function doSendRoom(){
     pushMsg(r, {id: uid('l:'), k: 'sys', text: '회의가 종료된 상태입니다. 발언권 기준을 다시 고르면 새 회의로 이어집니다.'});
     scrollRoom(true); refreshSend('room'); return;
   }
+  const order = orderedParticipants(r);
   const left = Math.max(0, totalTurns(r) - r.spoken);
-  if (left <= 0){
-    r.queuedText = text;
-    pushMsg(r, {id: uid('l:'), k: 'sys', text: '1인 발언권 ' + r.turns + '회를 모두 썼습니다. 위에서 기준을 올리면 이 말씀부터 이어서 답합니다.'});
-    scrollRoom(true); refreshSend('room'); saveState(); return;
-  }
-  const n = Math.min(left, SERVER_TURNS_MAX);
+  /* 발언권이 소진돼도 대표님 말씀에는 전원이 한 번씩 무조건 답한다 */
+  const n = Math.min(Math.max(left, order.length), SERVER_TURNS_MAX);
   const uploadIds = await uploadAttachments(atts);
   const payload = buildPayload(text, atts);
   r.pending = true; r.pendingSince = Date.now(); r.nextOnServer = null;
@@ -1660,7 +1656,6 @@ async function doSendRoom(){
   roomPending.unshift({room: r.id, text: payload, at: Date.now(), bound: false});
   renderRoom(); scrollRoom(true);
   try{
-    const order = orderedParticipants(r);
     await api('/api/muse-chat/send', {method: 'POST', body: JSON.stringify({
       message: payload, meeting_turns: n, target: agOf(order[0]).target,
       participants: order, attachments: uploadIds})});
