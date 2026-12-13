@@ -2444,8 +2444,9 @@ async function ensurePushSubscription(){
       applicationServerKey: b64ToBytes(d.key),
     });
   }
-  await api('/api/push/subscribe', {method: 'POST',
+  const r = await api('/api/push/subscribe', {method: 'POST',
     body: JSON.stringify({subscription: sub.toJSON()})});
+  window.__pushSubs = r.subs;
   return sub;
 }
 function refreshPushBtn(){
@@ -2470,7 +2471,7 @@ $('pushBtn').addEventListener('click', async () => {
     if (perm !== 'granted') return;
     await ensurePushSubscription();
     refreshPushBtn();
-    alert('알림이 켜졌습니다. 새 발언이 오면 알림과 홈 화면 배지로 알려드립니다.');
+    alert('알림이 켜졌습니다. 서버 구독 ' + (window.__pushSubs || '?') + '개 등록됨.');
   }catch(e){
     alert('알림 설정에 실패했습니다: ' + e.message);
   }
@@ -2489,7 +2490,10 @@ if ('Notification' in window && Notification.permission === 'granted' && token()
 renderDmPicker();
 renderSidebar();
 ready = false;
-if (token()){ boot(); } else { showLogin(); }
+if (token()){ boot(); setTimeout(() => {
+  if ('Notification' in window && Notification.permission === 'granted')
+    ensurePushSubscription().catch(() => {});
+}, 3000); } else { showLogin(); }
 
 /* 검수용 훅 (동작에는 영향 없음) */
 window.__office = {
