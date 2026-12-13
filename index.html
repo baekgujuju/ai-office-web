@@ -301,6 +301,7 @@ function roomData(r){
   return {id: r.id, name: r.name, pinned: !!r.pinned, turns: r.turns, custom: !!r.custom,
     spoken: r.spoken, counts: r.counts, ended: !!r.ended, lastMeetAt: r.lastMeetAt,
     participants: Array.isArray(r.participants) ? r.participants : null,
+    queuedText: r.queuedText || null,
     msgs: r.msgs.slice(-MAX_MSGS), dmMsgs: dm};
 }
 function writeState(){
@@ -976,6 +977,14 @@ function setTurns(n, custom){
     r.turns = n;
   }
   renderRoom(); saveState();
+  /* 막혀 있던 말씀이 있으면 올린 발언권으로 바로 이어서 보낸다 */
+  if (r.queuedText && !r.pending && !r.ended){
+    const q = r.queuedText;
+    r.queuedText = null;
+    resendNoPush = true;
+    inputRoom.value = q;
+    doSendRoom();
+  }
 }
 function openCustom(){
   customOpen = true;
@@ -1614,6 +1623,7 @@ function burst(){
 }
 
 /* ================= 전송 ================= */
+let resendNoPush = false;
 async function doSendRoom(){
   const r = act(); if (!r) return;
   const text = inputRoom.value.trim();
@@ -1625,7 +1635,9 @@ async function doSendRoom(){
   }
   const atts = takeAttach('room');
 
-  pushMsg(r, {id: uid('l:'), k: 'me', text: text, t: nowHM(), atts: displayAtts(atts)});
+  if (!resendNoPush)
+    pushMsg(r, {id: uid('l:'), k: 'me', text: text, t: nowHM(), atts: displayAtts(atts)});
+  resendNoPush = false;
   inputRoom.value = ''; autoGrow(inputRoom); refreshSend('room');
   scrollRoom(true);
 
@@ -1636,8 +1648,9 @@ async function doSendRoom(){
   }
   const left = Math.max(0, totalTurns(r) - r.spoken);
   if (left <= 0){
-    pushMsg(r, {id: uid('l:'), k: 'sys', text: '1인 발언권 ' + r.turns + '회를 모두 썼습니다. 위에서 기준을 올리면 이어서 답합니다.'});
-    scrollRoom(true); refreshSend('room'); return;
+    r.queuedText = text;
+    pushMsg(r, {id: uid('l:'), k: 'sys', text: '1인 발언권 ' + r.turns + '회를 모두 썼습니다. 위에서 기준을 올리면 이 말씀부터 이어서 답합니다.'});
+    scrollRoom(true); refreshSend('room'); saveState(); return;
   }
   const n = Math.min(left, SERVER_TURNS_MAX);
   const uploadIds = await uploadAttachments(atts);
