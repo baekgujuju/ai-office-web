@@ -2424,7 +2424,7 @@ async function clearBadge(){
   if (token()) api('/api/push/read', {method: 'POST', body: '{}'}).catch(() => {});
 }
 async function ensurePushSubscription(){
-  const reg = await navigator.serviceWorker.register('sw.js');
+  const reg = await navigator.serviceWorker.register('sw.js?v=2305');
   await navigator.serviceWorker.ready;
   let sub = await reg.pushManager.getSubscription();
   const d = await api('/api/push/vapid-public-key');
