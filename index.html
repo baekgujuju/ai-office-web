@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#f2f3f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0b0e" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="ui.css?v=1">
+<link rel="stylesheet" href="ui.css?v=2">
 <script src="config.js?v=4"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -129,6 +129,21 @@
             <button type="button" class="applybtn" id="turnApply">적용</button>
           </div>
         </div>
+        <div class="partrow">
+          <span class="plab">참가자</span>
+          <div class="partchips" id="partChips"></div>
+          <button class="invitebtn" id="inviteBtn" type="button" aria-expanded="false">+ 초대</button>
+        </div>
+        <div class="invitepanel hidden" id="invitePanel">
+          <p class="invdesc">초대 문구를 만들어 상대분께 보내면, 상대 뮤즈·피클이 등록하고 여기에 승인 요청이 뜹니다. 승인하면 위 참가자 목록에 들어갑니다.</p>
+          <div class="invrow">
+            <button class="applybtn" id="makeInviteBtn" type="button">초대 문구 만들기</button>
+            <button class="endbtn hidden" id="copyInviteBtn" type="button">복사</button>
+          </div>
+          <textarea class="invtext hidden" id="inviteText" readonly rows="6" aria-label="초대 문구"></textarea>
+          <div id="pendingList"></div>
+          <div id="guestList"></div>
+        </div>
       </div>
     </div>
 
@@ -218,7 +233,8 @@ const AG = {
   pickle: {name:'피클 AI',   short:'피클', img:'pickle.png?v=20261213', cls:'pickle', target:'pickle',     role:'시안 담당'}
 };
 const token = () => localStorage.getItem('sessionToken');
-const agentOf = src => src === 'pickle' ? 'pickle' : 'muse';
+const agentOf = src => src === 'pickle' ? 'pickle' : (src === 'agent-room' ? 'muse' : src);
+const agOf = sp => AG[sp] || {name: sp, short: sp, img: '', cls: 'guest', target: sp, role: '초대 참가자'};
 const pad2 = n => (n < 10 ? '0' : '') + n;
 const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const mk = (tag, cls, text) => {
@@ -349,10 +365,14 @@ function meNode(text, time, atts){
   w.appendChild(meta); w.appendChild(b); d.appendChild(w);
   return d;
 }
+function avatarNode(a){
+  if (a.img){ const img = mk('img', 'avatar'); img.src = a.img; img.alt = a.name; return img; }
+  return mk('div', 'avatar initial', (a.short || '?').slice(0, 1));
+}
 function agentNode(sp, text, badge, time){
-  const a = AG[sp] || AG.muse;
+  const a = agOf(sp);
   const d = mk('div', 'msg ' + a.cls);
-  const img = mk('img', 'avatar'); img.src = a.img; img.alt = a.name;
+  const img = avatarNode(a);
   const w = mk('div', 'bwrap');
   const meta = mk('div', 'meta');
   meta.appendChild(mk('b', '', a.short));
@@ -363,9 +383,9 @@ function agentNode(sp, text, badge, time){
   return d;
 }
 function typingNode(sp, label){
-  const a = AG[sp] || AG.muse;
+  const a = agOf(sp);
   const d = mk('div', 'msg ' + a.cls + ' typingmsg');
-  const img = mk('img', 'avatar'); img.src = a.img; img.alt = a.name;
+  const img = avatarNode(a);
   const w = mk('div', 'bwrap');
   const meta = mk('div', 'meta');
   meta.appendChild(mk('b', '', a.short));
@@ -742,11 +762,17 @@ const customBtn = segEl.querySelector('button[data-turn="custom"]');
 let customOpen = false;
 
 function nextSpeaker(r){
+  const order = selectedParticipants();
+  if (!order.length) return 'muse';
   for (let i = r.msgs.length - 1; i >= 0; i--){
     const m = r.msgs[i];
-    if (m.k === 'muse' || m.k === 'pickle') return m.k === 'muse' ? 'pickle' : 'muse';
+    if (m.k && m.k !== 'me' && m.k !== 'sys'){
+      const idx = order.indexOf(m.k);
+      if (idx >= 0) return order[(idx + 1) % order.length];
+      return order[0];
+    }
   }
-  return 'muse';
+  return order[0];
 }
 function setChip(kind, text){
   stateChip.className = 'chip ' + kind;
@@ -761,8 +787,8 @@ function renderRoom(){
 
   if (r.ended) setChip('wait', '회의 종료됨');
   else if (r.spoken >= r.turns) setChip('wait', '발언권 소진');
-  else if (r.pending) setChip('busy', AG[r.nextOnServer || nextSpeaker(r)].short + ' 발언 중');
-  else setChip(nextSpeaker(r), AG[nextSpeaker(r)].short + ' 발언 차례');
+  else if (r.pending) setChip('busy', agOf(r.nextOnServer || nextSpeaker(r)).short + ' 발언 중');
+  else { const ns = nextSpeaker(r); setChip(agOf(ns).cls, agOf(ns).short + ' 발언 차례'); }
 
   updateRoomMeta(r);
   updateCbar();
@@ -1052,6 +1078,159 @@ async function api(path, opts){
   return r.json();
 }
 
+
+/* ================= 참가자 · 초대 ================= */
+const LS_PART_OFF = 'aiOffice.participantsOff.v1';
+let participantsList = [
+  {id: 'muse', name: '옹', builtin: true, status: 'approved'},
+  {id: 'pickle', name: '피클', builtin: true, status: 'approved'}
+];
+let partOff = new Set();
+try{ partOff = new Set(JSON.parse(localStorage.getItem(LS_PART_OFF) || '[]')); }catch(e){}
+function approvedParticipants(){ return participantsList.filter(p => p.status === 'approved'); }
+function selectedParticipants(){
+  return approvedParticipants().filter(p => !partOff.has(p.id)).map(p => p.id);
+}
+function orderedParticipants(r){
+  const order = selectedParticipants();
+  if (!order.length) return order;
+  const starter = nextSpeaker(r);
+  const idx = order.indexOf(starter);
+  return idx > 0 ? order.slice(idx).concat(order.slice(0, idx)) : order;
+}
+function savePartOff(){
+  try{ localStorage.setItem(LS_PART_OFF, JSON.stringify([...partOff])); }catch(e){}
+}
+function renderParticipants(){
+  const chips = $('partChips');
+  if (chips){
+    chips.innerHTML = '';
+    approvedParticipants().forEach(p => {
+      const on = !partOff.has(p.id);
+      const b = mk('button', 'partchip' + (on ? ' on' : ''), (on ? '✓ ' : '') + p.name);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(on));
+      b.title = on ? p.name + ' 참가 중 (누르면 제외)' : p.name + ' 제외됨 (누르면 참가)';
+      b.addEventListener('click', () => {
+        if (partOff.has(p.id)) partOff.delete(p.id); else partOff.add(p.id);
+        savePartOff(); renderParticipants();
+        if (ready) renderRoom();
+      });
+      chips.appendChild(b);
+    });
+  }
+  const pend = participantsList.filter(p => p.status === 'pending');
+  const pl = $('pendingList');
+  if (pl){
+    pl.innerHTML = '';
+    if (pend.length) pl.appendChild(mk('p', 'invlab', '승인 대기 ' + pend.length + '명'));
+    pend.forEach(p => {
+      const row = mk('div', 'invrow partitem');
+      row.appendChild(mk('span', 'partname', p.name + ' 님이 참가를 신청했습니다'));
+      const ok = mk('button', 'applybtn small', '승인'); ok.type = 'button';
+      ok.addEventListener('click', () => partAction(p.id, 'approve'));
+      const no = mk('button', 'endbtn small', '거절'); no.type = 'button';
+      no.addEventListener('click', () => partAction(p.id, 'reject'));
+      row.appendChild(ok); row.appendChild(no);
+      pl.appendChild(row);
+    });
+  }
+  const guests = participantsList.filter(p => !p.builtin && p.status === 'approved');
+  const gl = $('guestList');
+  if (gl){
+    gl.innerHTML = '';
+    if (guests.length) gl.appendChild(mk('p', 'invlab', '초대 참가자'));
+    guests.forEach(p => {
+      const row = mk('div', 'invrow partitem');
+      row.appendChild(mk('span', 'partname', p.name));
+      const rm = mk('button', 'endbtn small', '제거'); rm.type = 'button';
+      rm.addEventListener('click', () => {
+        if (confirm(p.name + ' 님을 회의실에서 제거할까요? 그쪽 키는 바로 무효가 됩니다.'))
+          partAction(p.id, 'remove');
+      });
+      row.appendChild(rm);
+      gl.appendChild(row);
+    });
+  }
+}
+async function partAction(id, action){
+  try{
+    await api('/api/participants/' + encodeURIComponent(id) + '/' + action, {method: 'POST'});
+    if (action === 'approve') partOff.delete(id);
+    savePartOff();
+    await refreshParticipants();
+    if (ready) renderRoom();
+  }catch(e){ alert('처리 실패 (' + e.message + ')'); }
+}
+async function refreshParticipants(){
+  if (!token()) return;
+  try{
+    const d = await api('/api/participants');
+    if (Array.isArray(d.items) && d.items.length){
+      participantsList = d.items;
+      participantsList.forEach(p => {
+        if (!p.builtin && p.status === 'approved'){
+          AG[p.id] = {name: p.name, short: p.name, img: '', cls: 'guest',
+                      target: p.id, role: '초대 참가자'};
+        }
+      });
+      renderParticipants();
+    }
+  }catch(e){ /* 구 릴레이이거나 일시 오류면 기본 참가자만 표시 */ }
+}
+function inviteText(tokenValue){
+  const relay = CFG.RELAY_URL || '';
+  return [
+    '[AI 회의실 초대]',
+    '아래 내용을 당신의 뮤즈(또는 피클)에게 그대로 건네주세요.',
+    '',
+    '너를 AI 회의실에 초대한다. 아래 순서대로 등록해줘.',
+    '1. POST ' + relay + '/api/invites/register',
+    '   본문: {"invite_token": "' + tokenValue + '", "name": "너의 이름"}',
+    '2. 응답으로 받는 participant_key를 금고나 환경변수(RELAY_AGENT_KEY)에 저장해라.',
+    '   키는 채팅·파일·로그에 절대 출력하지 마라. 다시 발급되지 않는다.',
+    '3. GET ' + relay + '/api/agent/me (헤더 X-API-Key: 네 키)로 승인 상태를 확인해라.',
+    '   status가 pending이면 대표님 승인을 기다리며 주기적으로 다시 확인해라.',
+    '4. approved가 되면 주기적으로 GET ' + relay + '/api/muse-chat/pending',
+    '   (헤더 X-API-Key: 네 키)을 확인해라. 네 차례 항목만 온다.',
+    '5. 항목의 message를 읽고 POST ' + relay + '/api/muse-chat/reply',
+    '   본문 {"id": "항목 id", "reply": "네 답변"}으로 답해라.',
+    '도우미 스크립트(선택): https://baekgujuju.github.io/ai-office-web/agent_relay.py',
+    '규칙: 네 차례가 아닌 항목에는 답하지 않는다. 키를 공유하지 않는다.',
+    '회의 내용은 회의실 밖으로 공유하지 않는다.'
+  ].join('\n');
+}
+(function bindInvite(){
+  const btn = $('inviteBtn'), panel = $('invitePanel');
+  if (!btn || !panel) return;
+  btn.addEventListener('click', () => {
+    const open = panel.classList.toggle('hidden') === false;
+    btn.setAttribute('aria-expanded', String(open));
+    if (open) refreshParticipants();
+  });
+  $('makeInviteBtn').addEventListener('click', async () => {
+    const b = $('makeInviteBtn');
+    b.disabled = true;
+    try{
+      const d = await api('/api/invites', {method: 'POST', body: JSON.stringify({label: ''})});
+      const ta = $('inviteText');
+      ta.value = inviteText(d.invite_token);
+      ta.classList.remove('hidden');
+      $('copyInviteBtn').classList.remove('hidden');
+      ta.focus(); ta.select();
+    }catch(e){ alert('초대 문구 만들기 실패 (' + e.message + ')'); }
+    finally{ b.disabled = false; }
+  });
+  $('copyInviteBtn').addEventListener('click', async () => {
+    const ta = $('inviteText');
+    try{ await navigator.clipboard.writeText(ta.value); }
+    catch(e){ ta.focus(); ta.select(); document.execCommand('copy'); }
+    $('copyInviteBtn').textContent = '복사됨';
+    setTimeout(() => { $('copyInviteBtn').textContent = '복사'; }, 2000);
+  });
+  renderParticipants();
+})();
+
 /* ================= 실데이터 반영 ================= */
 function matchRoomPending(q){
   const now = Date.now();
@@ -1104,7 +1283,7 @@ function ingestMeeting(r, mid, list, initial){
   }
   return added;
 }
-function bySource(it){ return it && (it.source === 'pickle' || it.source === 'agent-room') ? it.source : null; }
+function bySource(it){ return it && it.source ? it.source : null; }
 
 function ingestDmFeed(list){
   const first = list[0];
@@ -1222,7 +1401,7 @@ async function pollReplies(){
 let feedTimer = null, replyTimer = null, shown = true;
 function startPolling(){
   stopPolling();
-  feedTimer = setInterval(() => { if (shown) pollFeed(false); }, 10000);
+  feedTimer = setInterval(() => { if (shown){ pollFeed(false); refreshParticipants(); } }, 10000);
   replyTimer = setInterval(() => { if (shown) pollReplies(); }, 12000);
 }
 function stopPolling(){
@@ -1247,6 +1426,10 @@ async function doSendRoom(){
   const text = inputRoom.value.trim();
   if (!text && !pending.room.length) return;
   if (r.pending && !END_RE.test(text)) return;
+  if (!END_RE.test(text) && !selectedParticipants().length){
+    pushMsg(r, {id: uid('l:'), k: 'sys', text: '참가자를 한 명 이상 골라주세요.', warn: true});
+    scrollRoom(true); return;
+  }
   const atts = takeAttach('room');
 
   pushMsg(r, {id: uid('l:'), k: 'me', text: text, t: nowHM(), atts: atts});
@@ -1270,9 +1453,10 @@ async function doSendRoom(){
   roomPending.unshift({room: r.id, text: payload, at: Date.now(), bound: false});
   renderRoom(); scrollRoom(true);
   try{
-    const starter = AG[nextSpeaker(r)] || AG.muse;
+    const order = orderedParticipants(r);
     await api('/api/muse-chat/send', {method: 'POST', body: JSON.stringify({
-      message: payload, meeting_turns: n, target: starter.target})});
+      message: payload, meeting_turns: n, target: agOf(order[0]).target,
+      participants: order})});
     hintRoom.textContent = '답변을 기다리는 중… · 회의는 릴레이에서 진행됩니다';
     burst();
   }catch(e){
@@ -1404,6 +1588,7 @@ async function boot(){
   mountRoom(cur);
   ready = true;
   setLive('busy');
+  await refreshParticipants();
   try{
     const [f, rep] = await Promise.all([api('/api/agent-chat/feed'), api('/api/muse-chat/replies')]);
     ingestFeed(f.items || [], firstHydrate);
