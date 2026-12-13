@@ -2472,6 +2472,10 @@ window.addEventListener('focus', clearBadge);
 
 loadState();
 applyTheme();
+/* 알림 허용 상태면 구독을 서버에 다시 등록한다 (서버 재배포로 구독이 지워져도 복구) */
+if ('Notification' in window && Notification.permission === 'granted' && token()){
+  ensurePushSubscription().catch(() => {});
+}
 renderDmPicker();
 renderSidebar();
 ready = false;
