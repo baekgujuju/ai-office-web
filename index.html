@@ -1214,9 +1214,9 @@ function burst(){
 async function doSendRoom(){
   const r = act(); if (!r) return;
   const text = inputRoom.value.trim();
-  const atts = takeAttach('room');
-  if (!text && !atts.length) return;
+  if (!text && !pending.room.length) return;
   if (r.pending && !END_RE.test(text)) return;
+  const atts = takeAttach('room');
 
   pushMsg(r, {id: uid('l:'), k: 'me', text: text, t: nowHM(), atts: atts});
   inputRoom.value = ''; autoGrow(inputRoom); refreshSend('room');
