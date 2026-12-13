@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#f2f3f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0b0e" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="ui.css?v=5">
+<link rel="stylesheet" href="ui.css?v=6">
 <script src="config.js?v=4"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -1835,7 +1835,9 @@ function fitViewport(){
     dev.style.height = '';
     return;
   }
-  dev.style.height = Math.round(window.visualViewport.height) + 'px';
+  const vv = window.visualViewport.height;
+  const keyboardOpen = vv < window.innerHeight * 0.8;
+  dev.style.height = Math.round(keyboardOpen ? vv : window.innerHeight) + 'px';
 }
 if (window.visualViewport){
   window.visualViewport.addEventListener('resize', fitViewport);

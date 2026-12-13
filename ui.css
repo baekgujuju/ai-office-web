@@ -460,3 +460,8 @@
   body{touch-action:manipulation;-webkit-text-size-adjust:100%}
   input,textarea,select{font-size:16px}
   .newrow input{font-size:16px}
+
+  /* 하단 여백 축소: 홈 인디케이터 영역을 절반만 비우고 배경색을 이어 붙인다 */
+  html{background:var(--bg)}
+  .composer{padding-bottom:calc(6px + env(safe-area-inset-bottom) * 0.45)}
+  .hintline{margin-top:4px}
