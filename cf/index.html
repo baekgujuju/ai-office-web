@@ -74,7 +74,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <button class="cname" id="cbarExpand" aria-expanded="false" aria-label="상단 메뉴 펼치기">
-        <b id="cbarName">전체 회의실</b><span style="font-size:10px;opacity:.5">v2248</span><span id="cbarMeta">· 0/6회</span>
+        <b id="cbarName">전체 회의실</b><span style="font-size:10px;opacity:.5">v2249</span><span id="cbarMeta">· 0/6회</span>
       </button>
       <button class="icon-btn cchev" id="cbarChev" aria-label="상단 메뉴 펼치기">
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 9 5.5 5.5L16.5 9"/></svg>
@@ -1909,6 +1909,9 @@ function ingestMeeting(r, mid, list, initial){
       const head = String((list.find(it => it.reply) || {}).reply || '에이전트 호출').split('\n')[0].slice(0, 40);
       if (pushMsg(r, {id: 'notice:' + mid, k: 'sys', text: '에이전트 호출 공지 · ' + head})) added++;
     }
+    saveState();
+    /* 배열에서 지운 말풍선은 화면 DOM에도 남아 있어 다시 그린다 */
+    if (before !== r.msgs.length && ready && r.id === cur) mountRoom(cur);
     return added + (before !== r.msgs.length ? 1 : 0);
   }
   let added = 0;
