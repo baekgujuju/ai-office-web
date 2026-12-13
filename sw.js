@@ -9,9 +9,7 @@ self.addEventListener('push', (event) => {
       badge: 'icon-v2-512.png',
       tag: 'ai-office',
     });
-    if (self.navigator && self.navigator.setAppBadge) {
-      try { await self.navigator.setAppBadge(data.count || 1); } catch (e) {}
-    }
+    try { await self.navigator.setAppBadge(data.count || data.badge || 1); } catch (e) {}
   })());
 });
 
