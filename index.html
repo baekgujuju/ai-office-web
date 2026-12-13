@@ -1767,15 +1767,32 @@ function ingestFeed(items, initial){
     const q = stripHeader(first.message || '');
     const hit = matchRoomPending(q);
     if (hit){ sentMap[mid] = hit.room; hit.bound = true; }
-    else if ((first.max_turns || 1) > 1 || (first.participants || []).length) sentMap[mid] = MAIN_ID;
+    /* 회의(2턴 이상)와 답글만 회의실로. 1:1 개별대화도 participants가 있어 구분 필요 */
+    else if ((first.max_turns || 1) > 1
+        || String(first.message || '').startsWith('[답글]')) sentMap[mid] = MAIN_ID;
     else sentMap[mid] = '__dm__';
   });
   const mids = [...groups.keys()].sort((a, b) =>
     new Date(groups.get(a)[0].created_at || 0) - new Date(groups.get(b)[0].created_at || 0));
   mids.forEach(mid => {
     const list = groups.get(mid);
-    const dest = sentMap[mid];
+    let dest = sentMap[mid];
     if (!dest) return;
+    /* 예전에 개별대화가 회의실로 잘못 분류돼 들어간 경우 바로잡고 말풍선 제거 */
+    const firstIt = list[0];
+    const isDmItem = (firstIt.max_turns || 1) <= 1
+      && !String(firstIt.message || '').startsWith('[답글]');
+    if (dest !== '__dm__' && isDmItem
+        && !roomPending.some(p => p.bound && p.room === dest
+            && userTextKey(stripHeader(firstIt.message || '')) === userTextKey(p.text))){
+      const wrong = roomOf(dest);
+      if (wrong){
+        const ids = new Set(list.flatMap(it => ['u:' + it.id, 'm:' + it.id]));
+        wrong.msgs = wrong.msgs.filter(m => !ids.has(m.id));
+      }
+      sentMap[mid] = '__dm__';
+      dest = '__dm__';
+    }
     if (dest === '__dm__'){ ingestDmFeed(list); return; }
     const r = roomOf(dest);
     if (!r) return;
@@ -1795,7 +1812,7 @@ function ingestReplies(items){
   items.forEach(it => {
     if (!it || !it.id) return;
     const max = it.max_turns || 1;
-    if (max > 1 || (it.participants || []).length){ if (it.acked !== true) acks.push(it.id); return; }   // 회의 발언은 피드에서 표시
+    if (max > 1 || String(it.message || '').startsWith('[답글]')){ if (it.acked !== true) acks.push(it.id); return; }   // 회의 발언은 피드에서 표시
     const agent = agentOf(it.source);
     const at = new Date(it.created_at || 0).getTime();
     let p = dmPending.find(x => !x.bound && x.agent === agent && (!at || at >= x.at - 120000));
