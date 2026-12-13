@@ -450,3 +450,7 @@
   .pcard.on{box-shadow:0 0 0 2px #f59e0b,var(--shadow2)}
   .pcard[data-agent="muse"].on{box-shadow:0 0 0 2px var(--accent),var(--shadow2)}
   .pcard[data-agent="pickle"].on{box-shadow:0 0 0 2px var(--mint),var(--shadow2)}
+  .invhead{display:flex;align-items:flex-start;gap:8px}
+  .invhead .invdesc{flex:1}
+  .invclose{flex:none;width:36px;height:36px;border-radius:50%;border:1px solid var(--line2);
+    background:var(--surface);color:var(--muted);font-size:14px;font-weight:800;cursor:pointer}

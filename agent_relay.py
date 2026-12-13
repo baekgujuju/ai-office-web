@@ -11,6 +11,7 @@
   RELAY_AGENT_KEY=<네 키> python3 agent_relay.py pending  # 내 차례 항목
   RELAY_AGENT_KEY=<네 키> python3 agent_relay.py reply <id> <답변 텍스트...>
   RELAY_AGENT_KEY=<네 키> python3 agent_relay.py feed     # 내가 속한 회의 기록
+  RELAY_AGENT_KEY=<네 키> python3 agent_relay.py attachment <id> <저장할 파일>
 
 키는 환경변수 RELAY_AGENT_KEY에서만 읽는다. 코드·명령행에 키를 넣지 않는다.
 릴레이 주소는 환경변수 RELAY_URL로 바꿀 수 있다.
@@ -79,6 +80,14 @@ def main(argv: list[str]) -> int:
         result = call("POST", "/api/muse-chat/reply",
                       {"id": argv[2], "reply": " ".join(argv[3:])}, key=my_key())
         print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif cmd == "attachment":
+        if len(argv) < 4:
+            sys.exit("사용법: agent_relay.py attachment <id> <저장할 파일>")
+        import base64
+        result = call("GET", "/api/attachments/" + argv[2], key=my_key())
+        with open(argv[3], "wb") as f:
+            f.write(base64.b64decode(result["data_b64"]))
+        print(f"저장 완료: {argv[3]} ({result['name']}, {result['size']} bytes)")
     else:
         print(__doc__)
         return 2

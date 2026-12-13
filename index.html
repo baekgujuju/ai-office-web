@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#f2f3f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0b0e" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="ui.css?v=3">
+<link rel="stylesheet" href="ui.css?v=4">
 <script src="config.js?v=4"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -139,7 +139,10 @@
           <button class="invitebtn" id="inviteBtn" type="button" aria-expanded="false">+ 초대</button>
         </div>
         <div class="invitepanel hidden" id="invitePanel">
-          <p class="invdesc">초대 문구를 만들어 상대분께 보내면, 상대 뮤즈·피클이 등록하고 여기에 승인 요청이 뜹니다. 승인하면 위 참가자 목록에 들어갑니다.</p>
+          <div class="invhead">
+            <p class="invdesc">초대 문구를 만들어 상대분께 보내면, 상대 뮤즈·피클이 등록하고 여기에 승인 요청이 뜹니다. 승인하면 위 참가자 목록에 들어갑니다.</p>
+            <button class="invclose" id="closeInviteBtn" type="button" aria-label="초대 패널 닫기">✕</button>
+          </div>
           <div class="invrow">
             <button class="applybtn" id="makeInviteBtn" type="button">초대 문구 만들기</button>
             <button class="endbtn hidden" id="copyInviteBtn" type="button">복사</button>
@@ -230,7 +233,7 @@ const LS_SENT  = 'aiOffice.sent.v1';
 const LS_LAST  = 'aiOffice.lastRoom.v1';
 const LS_THEME = 'aiOffice.theme';
 const MAX_MSGS = 120;
-const TURN_MIN = 1, TURN_MAX = 99, SERVER_TURNS_MAX = 10;
+const TURN_MIN = 1, TURN_MAX = 99, SERVER_TURNS_MAX = 99;
 const END_RE = /^(회의\s*종료|회의종료|종료)$/;
 const AG = {
   muse:   {name:'메타 뮤즈', short:'옹',   img:'ong.png?v=20261213',    cls:'muse',   target:'agent-room', role:'검증 담당'},
@@ -305,6 +308,7 @@ function writeState(){
     localStorage.setItem(LS_ROOMS, JSON.stringify({v: 1, cur: cur, rooms: rooms.map(roomData)}));
     localStorage.setItem(LS_SENT, JSON.stringify(sentMap));
     localStorage.setItem(LS_LAST, cur || '');
+    scheduleRoomsSync();
   }catch(e){
     // 용량 초과 → 썸네일·오래된 로그를 줄여 1회 재시도
     try{
@@ -319,9 +323,57 @@ function writeState(){
 }
 function saveState(){ clearTimeout(saveT); saveT = setTimeout(writeState, 300); }
 
-function loadState(){
-  let data = null;
-  try{ data = JSON.parse(localStorage.getItem(LS_ROOMS) || 'null'); }catch(e){ data = null; }
+/* 안건방 동기화: 방 목록·대화를 릴레이에 올려 폰·PC가 같은 방을 본다.
+   썸네일 미리보기는 기기 로컬에만 두고 동기화본에서는 뺀다. */
+const LS_SYNC_AT = 'aiOffice.roomsSyncAt.v1';
+let syncTimer = null, lastSyncHash = '', suppressSync = false;
+function roomsSyncData(){
+  const strip = m => Object.assign({}, m,
+    {atts: (m.atts || []).map(a => ({name: a.name, size: a.size, isImg: a.isImg}))});
+  return {v: 1, cur: cur, sentMap: sentMap, rooms: rooms.map(r => {
+    const d = roomData(r);
+    d.msgs = d.msgs.map(strip);
+    Object.keys(d.dmMsgs).forEach(k => { d.dmMsgs[k] = d.dmMsgs[k].map(strip); });
+    return d;
+  })};
+}
+function scheduleRoomsSync(){
+  if (!token() || !booted || suppressSync) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(async () => {
+    try{
+      const data = roomsSyncData();
+      const hash = JSON.stringify(data);
+      if (hash === lastSyncHash) return;
+      const updatedAt = Date.now() / 1000;
+      const r = await api('/api/rooms-sync', {method: 'POST',
+        body: JSON.stringify({data: data, updated_at: updatedAt})});
+      if (r.ok){
+        lastSyncHash = hash;
+        try{ localStorage.setItem(LS_SYNC_AT, String(updatedAt)); }catch(e){}
+      }
+    }catch(e){ /* 동기화 실패는 다음 저장 때 재시도 */ }
+  }, 2000);
+}
+async function syncRoomsFromServer(){
+  if (!token()) return;
+  try{
+    const d = await api('/api/rooms-sync');
+    const sync = d && d.sync;
+    if (!sync || !sync.data || !Array.isArray(sync.data.rooms) || !sync.data.rooms.length) return;
+    const localAt = Number(localStorage.getItem(LS_SYNC_AT) || 0);
+    if (sync.updated_at <= localAt) return;
+    suppressSync = true;
+    applyRoomsData(sync.data);
+    if (sync.data.sentMap) sentMap = sync.data.sentMap;
+    writeState();
+    suppressSync = false;
+    lastSyncHash = JSON.stringify(roomsSyncData());
+    try{ localStorage.setItem(LS_SYNC_AT, String(sync.updated_at)); }catch(e){}
+  }catch(e){ suppressSync = false; }
+}
+
+function applyRoomsData(data){
   const had = !!(data && Array.isArray(data.rooms) && data.rooms.length);
   if (had){
     rooms = data.rooms.map(r => {
@@ -339,6 +391,12 @@ function loadState(){
     rooms = [main];
     cur = MAIN_ID;
   }
+  return had;
+}
+function loadState(){
+  let data = null;
+  try{ data = JSON.parse(localStorage.getItem(LS_ROOMS) || 'null'); }catch(e){ data = null; }
+  const had = applyRoomsData(data);
   try{ sentMap = JSON.parse(localStorage.getItem(LS_SENT) || '{}') || {}; }catch(e){ sentMap = {}; }
   return had;
 }
@@ -870,10 +928,17 @@ function ensureTyping(r){
 function cancelTyping(r){
   if (r.typingEl){ r.typingEl.remove(); r.typingEl = null; r.typingWho = null; }
 }
+function cancelOnServer(r){
+  if (r && r.meetId && token()){
+    api('/api/muse-chat/cancel', {method: 'POST',
+      body: JSON.stringify({meeting_id: r.meetId})}).catch(() => {});
+  }
+}
 function endMeeting(via){
   const r = act(); if (!r || r.ended) return;
   const left = Math.max(0, r.turns - r.spoken);
   if (r.meetId) ignoredMeetings.add(r.meetId);
+  cancelOnServer(r);
   cancelTyping(r);
   r.pending = false; r.nextOnServer = null; r.ended = true;
   r.spoken = Math.max(r.spoken, r.turns);
@@ -996,7 +1061,7 @@ function renderAttach(key){
   refreshSend(key);
 }
 function takeAttach(key){
-  const list = pending[key].slice().map(a => ({name: a.name, size: a.size, isImg: a.isImg, url: a.url, thumb: a.thumb}));
+  const list = pending[key].slice().map(a => ({name: a.name, size: a.size, isImg: a.isImg, file: a.file, url: a.url, thumb: a.thumb}));
   pending[key].length = 0;
   renderAttach(key);
   return list;
@@ -1023,7 +1088,7 @@ function downscale(file, max, q){
 function addFiles(key, files){
   [...files].forEach(f => {
     const isImg = /^image\//.test(f.type || '');
-    const a = {id: uid('a:'), name: f.name, size: f.size, isImg, url: URL.createObjectURL(f), thumb: null};
+    const a = {id: uid('a:'), name: f.name, size: f.size, isImg, file: f, url: URL.createObjectURL(f), thumb: null};
     pending[key].push(a);
     if (isImg){
       downscale(f, 320, 0.6).then(t => { a.thumb = t; renderAttach(key); }).catch(() => {});
@@ -1041,10 +1106,41 @@ Object.keys(attachEls).forEach(key => {
 });
 function buildPayload(text, atts){
   if (!atts || !atts.length) return text;
-  const note = '[첨부 ' + atts.length + '건 · 파일 업로드는 아직 지원되지 않아 이름·용량만 전달] '
-    + atts.map(a => (a.isImg ? '사진 ' : '파일 ') + a.name + (a.size ? ' (' + fmtSize(a.size) + ')' : '')).join(', ');
+  const note = '[첨부 ' + atts.length + '건] '
+    + atts.map(a => (a.isImg ? '사진 ' : '파일 ') + a.name
+      + (a.size ? ' (' + fmtSize(a.size) + ')' : '')
+      + (a.uploadId ? '' : ' · 업로드 실패로 이름만 전달')).join(', ');
   return (text ? text + '\n\n' : '') + note;
 }
+function fileToB64(file){
+  return new Promise((res, rej) => {
+    const rd = new FileReader();
+    rd.onload = () => res(String(rd.result).split(',')[1] || '');
+    rd.onerror = () => rej(new Error('read'));
+    rd.readAsDataURL(file);
+  });
+}
+async function uploadAttachments(atts){
+  for (const a of atts || []){
+    try{
+      let b64, mime = (a.file && a.file.type) || 'application/octet-stream';
+      if (a.isImg && a.file){
+        const dataUrl = await downscale(a.file, 1280, 0.82);
+        b64 = dataUrl.split(',')[1] || '';
+        mime = 'image/jpeg';
+      }else if (a.file){
+        if (a.file.size > 2000000) continue;   // 2MB 초과 파일은 이름만 전달
+        b64 = await fileToB64(a.file);
+      }else continue;
+      const d = await api('/api/attachments', {method: 'POST', body: JSON.stringify({
+        name: a.name, mime: mime, data_b64: b64})});
+      a.uploadId = d.id;
+    }catch(e){ /* 업로드 실패 시 이름만 전달 */ }
+  }
+  return (atts || []).filter(a => a.uploadId).map(a => a.uploadId);
+}
+const displayAtts = atts => (atts || []).map(a =>
+  ({name: a.name, size: a.size, isImg: a.isImg, url: a.url, thumb: a.thumb}));
 
 /* ================= 입력 ================= */
 function autoGrow(t){ t.style.height = 'auto'; t.style.height = Math.min(120, t.scrollHeight) + 'px'; }
@@ -1272,11 +1368,15 @@ function inviteText(tokenValue){
 (function bindInvite(){
   const btn = $('inviteBtn'), panel = $('invitePanel');
   if (!btn || !panel) return;
-  btn.addEventListener('click', () => {
-    const open = panel.classList.toggle('hidden') === false;
+  function setInviteOpen(open){
+    panel.classList.toggle('hidden', !open);
     btn.setAttribute('aria-expanded', String(open));
+    btn.textContent = open ? '초대 닫기' : '+ 초대';
     if (open) refreshParticipants();
-  });
+  }
+  btn.addEventListener('click', () =>
+    setInviteOpen(panel.classList.contains('hidden')));
+  $('closeInviteBtn').addEventListener('click', () => setInviteOpen(false));
   $('makeInviteBtn').addEventListener('click', async () => {
     const b = $('makeInviteBtn');
     b.disabled = true;
@@ -1286,7 +1386,6 @@ function inviteText(tokenValue){
       ta.value = inviteText(d.invite_token);
       ta.classList.remove('hidden');
       $('copyInviteBtn').classList.remove('hidden');
-      ta.focus(); ta.select();
     }catch(e){ alert('초대 문구 만들기 실패 (' + e.message + ')'); }
     finally{ b.disabled = false; }
   });
@@ -1336,7 +1435,7 @@ function ingestMeeting(r, mid, list, initial){
     }
   });
   const created = new Date(list[0].created_at || 0).getTime();
-  const pend = list.filter(it => it.status !== 'done' && bySource(it) !== null)
+  const pend = list.filter(it => it.status === 'pending' && bySource(it) !== null)
                    .sort((a, b) => (a.turn_index || 1) - (b.turn_index || 1))[0];
   const latest = !r.lastMeetAt || created >= r.lastMeetAt;
   if (latest){
@@ -1501,7 +1600,7 @@ async function doSendRoom(){
   }
   const atts = takeAttach('room');
 
-  pushMsg(r, {id: uid('l:'), k: 'me', text: text, t: nowHM(), atts: atts});
+  pushMsg(r, {id: uid('l:'), k: 'me', text: text, t: nowHM(), atts: displayAtts(atts)});
   inputRoom.value = ''; autoGrow(inputRoom); refreshSend('room');
   scrollRoom(true);
 
@@ -1516,6 +1615,7 @@ async function doSendRoom(){
     scrollRoom(true); refreshSend('room'); return;
   }
   const n = Math.min(left, SERVER_TURNS_MAX);
+  const uploadIds = await uploadAttachments(atts);
   const payload = buildPayload(text, atts);
   r.pending = true; r.pendingSince = Date.now(); r.nextOnServer = null;
   roomPending = roomPending.filter(p => !p.bound);
@@ -1525,7 +1625,7 @@ async function doSendRoom(){
     const order = orderedParticipants(r);
     await api('/api/muse-chat/send', {method: 'POST', body: JSON.stringify({
       message: payload, meeting_turns: n, target: agOf(order[0]).target,
-      participants: order})});
+      participants: order, attachments: uploadIds})});
     hintRoom.textContent = '답변을 기다리는 중… · 회의는 릴레이에서 진행됩니다';
     burst();
   }catch(e){
@@ -1542,8 +1642,9 @@ async function doSendDm(){
   const atts = takeAttach('dm');
   if (!text && !atts.length) return;
 
-  pushDm(r, a, {id: uid('l:'), k: 'me', text: text, t: nowHM(), atts: atts});
+  pushDm(r, a, {id: uid('l:'), k: 'me', text: text, t: nowHM(), atts: displayAtts(atts)});
   inputDm.value = ''; autoGrow(inputDm); refreshSend('dm');
+  const uploadIds = await uploadAttachments(atts);
   const payload = buildPayload(text, atts);
   dmPending = dmPending.filter(p => !p.bound);
   dmPending.push({room: r.id, agent: a, at: Date.now(), bound: false});
@@ -1552,7 +1653,7 @@ async function doSendDm(){
   hintDm.textContent = agOf(a).short + '에게 보냈습니다 · 답변을 기다리는 중…';
   try{
     await api('/api/muse-chat/send', {method: 'POST', body: JSON.stringify({
-      message: payload, meeting_turns: 1, target: agOf(a).target})});
+      message: payload, meeting_turns: 1, target: agOf(a).target, attachments: uploadIds})});
     burst();
   }catch(e){
     dmPending = dmPending.filter(p => !(p.room === r.id && p.agent === a && !p.bound));
@@ -1679,6 +1780,7 @@ function showLogin(){
 async function boot(){
   try{ firstHydrate = !localStorage.getItem(LS_ROOMS); }catch(e){ firstHydrate = true; }
   loadState();
+  await syncRoomsFromServer();
   $('login').classList.add('hidden');
   $('app').classList.remove('hidden');
   ready = false;
