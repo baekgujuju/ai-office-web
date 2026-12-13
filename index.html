@@ -499,9 +499,13 @@ function pushDm(r, agent, m){
   return true;
 }
 
+function totalTurns(r){
+  return r.turns * Math.max(1, selectedParticipants(r).length);
+}
 function metaText(r){
   return r.ended ? '회의 종료됨 · 잔여 0회'
-    : ('발언 ' + r.spoken + '/' + r.turns + '회 · 잔여 ' + Math.max(0, r.turns - r.spoken) + '회');
+    : ('발언 ' + r.spoken + '/' + totalTurns(r) + '회 · 잔여 '
+       + Math.max(0, totalTurns(r) - r.spoken) + '회');
 }
 function orderedRooms(){ return [...rooms.filter(r => r.pinned), ...rooms.filter(r => !r.pinned)]; }
 function updateRoomMeta(r){
@@ -730,7 +734,7 @@ function updateCbar(){
   const r = act();
   if (!r) return;
   cbarName.textContent = r.name;
-  cbarMeta.textContent = r.ended ? '· 종료' : ('· ' + r.spoken + '/' + r.turns + '회');
+  cbarMeta.textContent = r.ended ? '· 종료' : ('· ' + r.spoken + '/' + totalTurns(r) + '회');
 }
 chatRoom.addEventListener('scroll', () => {
   const r = act(); if (!r) return;
@@ -876,13 +880,14 @@ function setChip(kind, text){
 }
 function renderRoom(){
   const r = act(); if (!r) return;
-  pText.innerHTML = '발언 ' + r.spoken + '<span class="of"> / ' + r.turns + '회</span>';
-  pLeft.textContent = '잔여 ' + (r.ended ? 0 : Math.max(0, r.turns - r.spoken)) + '회';
+  pText.innerHTML = '발언 ' + r.spoken + '<span class="of"> / ' + totalTurns(r)
+    + '회 · 1인 ' + r.turns + '회</span>';
+  pLeft.textContent = '잔여 ' + (r.ended ? 0 : Math.max(0, totalTurns(r) - r.spoken)) + '회';
   endMeet.disabled = !!r.ended;
   endMeet.textContent = r.ended ? '종료됨' : '회의 종료';
 
   if (r.ended) setChip('wait', '회의 종료됨');
-  else if (r.spoken >= r.turns) setChip('wait', '발언권 소진');
+  else if (r.spoken >= totalTurns(r)) setChip('wait', '발언권 소진');
   else if (r.pending) setChip('busy', agOf(r.nextOnServer || nextSpeaker(r)).short + ' 발언 중');
   else { const ns = nextSpeaker(r); setChip(agOf(ns).cls, agOf(ns).short + ' 발언 차례'); }
 
@@ -909,7 +914,7 @@ function markSeg(){
 function updateRoomHint(){
   const r = act(); if (!r) return;
   if (r.ended) hintRoom.textContent = '회의가 종료되었습니다 · 발언권 기준을 다시 고르면 새 회의로 이어집니다';
-  else if (r.spoken >= r.turns) hintRoom.textContent = '발언권을 모두 썼습니다 · 위에서 기준을 올리면 이어집니다';
+  else if (r.spoken >= totalTurns(r)) hintRoom.textContent = '발언권을 모두 썼습니다 · 위에서 기준을 올리면 이어집니다';
   else if (r.pending) hintRoom.textContent = '답변을 기다리는 중… · 회의는 릴레이에서 진행됩니다';
   else hintRoom.textContent = '말을 걸면 옹과 피클이 발언권만큼 번갈아 답합니다';
 }
@@ -938,12 +943,12 @@ function cancelOnServer(r){
 }
 function endMeeting(via){
   const r = act(); if (!r || r.ended) return;
-  const left = Math.max(0, r.turns - r.spoken);
+  const left = Math.max(0, totalTurns(r) - r.spoken);
   if (r.meetId) ignoredMeetings.add(r.meetId);
   cancelOnServer(r);
   cancelTyping(r);
   r.pending = false; r.nextOnServer = null; r.ended = true;
-  r.spoken = Math.max(r.spoken, r.turns);
+  r.spoken = Math.max(r.spoken, totalTurns(r));
   pushMsg(r, {id: uid('l:'), k: 'sys', text: via === 'keyword'
     ? '‘회의 종료’ — 남은 발언권 ' + left + '회를 정리하고 회의를 끝냈습니다.'
     : '회의를 종료했습니다 · 잔여 0회. 발언권 기준을 다시 고르면 새 회의로 이어집니다.'});
@@ -955,17 +960,17 @@ function setTurns(n, custom){
   r.custom = !!custom;
   if (r.ended){
     r.ended = false; r.spoken = 0; r.counts = {muse: 0, pickle: 0}; r.turns = n;
-    pushMsg(r, {id: uid('l:'), k: 'sys', text: '발언권 ' + n + '회로 새 회의를 시작합니다.'});
+    pushMsg(r, {id: uid('l:'), k: 'sys', text: '1인 발언권 ' + n + '회로 새 회의를 시작합니다.'});
     scrollRoom(true); renderRoom(); saveState();
     return;
   }
   if (n === r.turns){ markSeg(); updateRoomHint(); return; }
-  if (n < r.spoken){
+  if (n * Math.max(1, selectedParticipants(r).length) < r.spoken){
     if (r.meetId) ignoredMeetings.add(r.meetId);
     cancelTyping(r);
     r.pending = false; r.nextOnServer = null;
     r.turns = n; r.spoken = 0; r.counts = {muse: 0, pickle: 0};
-    pushMsg(r, {id: uid('l:'), k: 'sys', text: '발언권 기준을 ' + n + '회로 바꿔 새 회의로 다시 셉니다.'});
+    pushMsg(r, {id: uid('l:'), k: 'sys', text: '1인 발언권 기준을 ' + n + '회로 바꿔 새 회의로 다시 셉니다.'});
     scrollRoom(true);
   }else{
     r.turns = n;
@@ -1448,7 +1453,7 @@ function ingestMeeting(r, mid, list, initial){
       else {
         r.spoken += 1;
         r.counts[sp] = (r.counts[sp] || 0) + 1;
-        badge = '발언 ' + r.spoken + '/' + r.turns;
+        badge = '발언 ' + r.counts[sp] + '/' + r.turns;
       }
       if (pushMsg(r, {id: 'm:' + it.id, k: sp, text: it.reply,
         t: hmOf(it.replied_at || it.created_at), badge: badge})) added++;
@@ -1629,9 +1634,9 @@ async function doSendRoom(){
     pushMsg(r, {id: uid('l:'), k: 'sys', text: '회의가 종료된 상태입니다. 발언권 기준을 다시 고르면 새 회의로 이어집니다.'});
     scrollRoom(true); refreshSend('room'); return;
   }
-  const left = Math.max(0, r.turns - r.spoken);
+  const left = Math.max(0, totalTurns(r) - r.spoken);
   if (left <= 0){
-    pushMsg(r, {id: uid('l:'), k: 'sys', text: '발언권 ' + r.turns + '회를 모두 썼습니다. 위에서 기준을 올리면 이어서 답합니다.'});
+    pushMsg(r, {id: uid('l:'), k: 'sys', text: '1인 발언권 ' + r.turns + '회를 모두 썼습니다. 위에서 기준을 올리면 이어서 답합니다.'});
     scrollRoom(true); refreshSend('room'); return;
   }
   const n = Math.min(left, SERVER_TURNS_MAX);
