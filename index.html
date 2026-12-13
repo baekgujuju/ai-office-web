@@ -268,8 +268,13 @@ function fmtSize(n){
   return (n / 1024 / 1024).toFixed(1) + ' MB';
 }
 function stripHeader(message){
-  const m = String(message || '').match(/^\[자동 회의 \d+\/\d+\] 주제: ([\s\S]*?)\n상대 직전 답변:/);
-  return m ? m[1] : String(message || '');
+  const raw = String(message || '');
+  const m = raw.match(/^\[자동 회의 \d+\/\d+\] 주제: ([\s\S]*?)\n상대 직전 답변:/);
+  if (m) return m[1];
+  /* 답글: 인용·안내 문구는 빼고 대표님 말씀만 남긴다 */
+  const r = raw.match(/^\[답글\] [\s\S]*?에 대한 대표님 답글: ([\s\S]*?)(\n\n\[안내\]|$)/);
+  if (r) return r[1];
+  return raw;
 }
 function userTextKey(s){ return String(s || '').split('\n\n[첨부')[0].trim(); }
 
