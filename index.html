@@ -1527,7 +1527,7 @@ function ingestFeed(items, initial){
     const q = stripHeader(first.message || '');
     const hit = matchRoomPending(q);
     if (hit){ sentMap[mid] = hit.room; hit.bound = true; }
-    else if ((first.max_turns || 1) > 1) sentMap[mid] = MAIN_ID;
+    else if ((first.max_turns || 1) > 1 || (first.participants || []).length) sentMap[mid] = MAIN_ID;
     else sentMap[mid] = '__dm__';
   });
   const mids = [...groups.keys()].sort((a, b) =>
@@ -1555,7 +1555,7 @@ function ingestReplies(items){
   items.forEach(it => {
     if (!it || !it.id) return;
     const max = it.max_turns || 1;
-    if (max > 1){ if (it.acked !== true) acks.push(it.id); return; }   // 회의 발언은 피드에서 표시
+    if (max > 1 || (it.participants || []).length){ if (it.acked !== true) acks.push(it.id); return; }   // 회의 발언은 피드에서 표시
     const agent = agentOf(it.source);
     const at = new Date(it.created_at || 0).getTime();
     let p = dmPending.find(x => !x.bound && x.agent === agent && (!at || at >= x.at - 120000));
