@@ -625,7 +625,8 @@ function meNode(text, time, atts, quote){
   return d;
 }
 function avatarNode(a){
-  if (a.img){ const img = mk('img', 'avatar'); img.src = a.img; img.alt = a.name; return img; }
+  const src = a.img || GUEST_IMG['agent-b9aebbb6'];
+  if (src){ const img = mk('img', 'avatar'); img.src = src; img.alt = a.name; return img; }
   return mk('div', 'avatar initial', (a.short || '?').slice(0, 1));
 }
 function agentNode(sp, text, badge, time, atts){
