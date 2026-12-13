@@ -2427,8 +2427,18 @@ async function ensurePushSubscription(){
   const reg = await navigator.serviceWorker.register('sw.js');
   await navigator.serviceWorker.ready;
   let sub = await reg.pushManager.getSubscription();
+  const d = await api('/api/push/vapid-public-key');
+  /* 서버 키가 바뀌었으면 옛 구독은 무효라 새로 구독한다 */
+  if (sub){
+    const cur = sub.options && sub.options.applicationServerKey;
+    const curB64 = cur ? btoa(String.fromCharCode(...new Uint8Array(cur)))
+      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : '';
+    if (curB64 && curB64 !== d.key.replace(/=+$/, '')){
+      await sub.unsubscribe().catch(() => {});
+      sub = null;
+    }
+  }
   if (!sub){
-    const d = await api('/api/push/vapid-public-key');
     sub = await reg.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: b64ToBytes(d.key),
