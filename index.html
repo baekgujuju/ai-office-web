@@ -194,7 +194,7 @@
         </button>
       </div>
       <input class="filein" type="file" id="fileRoom" multiple accept="image/*,.pdf,.txt,.md,.csv,.xlsx,.docx" aria-label="사진·파일 선택">
-      <div class="hintline" id="hintRoom">말을 걸면 옹과 피클이 발언권만큼 번갈아 답합니다</div>
+      <div class="hintline" id="hintRoom">말을 걸면 전원이 동시에 받아 준비 끝난 순서대로 답합니다</div>
     </footer>
   </section>
 
@@ -660,7 +660,7 @@ function emptyNode(r){
   const d = mk('div', 'empty');
   const b = mk('b', '', '‘' + r.name + '’ 안건방');
   d.appendChild(b);
-  d.appendChild(document.createTextNode('아래에 말을 걸면 옹과 피클이 발언권만큼 번갈아 답합니다.'));
+  d.appendChild(document.createTextNode('아래에 말을 걸면 전원이 동시에 받아 준비 끝난 순서대로 답합니다.'));
   return d;
 }
 
@@ -672,7 +672,7 @@ function pushMsg(r, m){
   if (r.msgs.length > MAX_MSGS) r.msgs.splice(0, r.msgs.length - MAX_MSGS);
   if (ready && r.id === cur){
     chatRoom.appendChild(nodeOf(m));
-    if (r.typingEl) chatRoom.appendChild(r.typingEl);
+    if (r.typingEls) r.typingEls.forEach(el => chatRoom.appendChild(el));
   }
   saveState();
   return true;
@@ -1108,24 +1108,28 @@ function updateRoomHint(){
   if (r.ended) hintRoom.textContent = '회의가 종료되었습니다 · 발언권 기준을 다시 고르면 새 회의로 이어집니다';
   else if (r.spoken >= totalTurns(r)) hintRoom.textContent = '발언권을 모두 썼습니다 · 말씀하시면 전원이 한 번씩 답합니다';
   else if (r.pending) hintRoom.textContent = '답변을 기다리는 중… · 회의는 릴레이에서 진행됩니다';
-  else hintRoom.textContent = '말을 걸면 옹과 피클이 발언권만큼 번갈아 답합니다';
+  else hintRoom.textContent = '말을 걸면 전원이 동시에 받아 준비 끝난 순서대로 답합니다';
 }
 function ensureTyping(r){
   if (!ready || !r || r.id !== cur) return;
   if (!r.pending){
-    if (r.typingEl){ r.typingEl.remove(); r.typingEl = null; r.typingWho = null; }
+    cancelTyping(r);
     return;
   }
-  const who = r.nextOnServer || nextSpeaker(r);
-  if (!r.typingEl || r.typingWho !== who){
-    if (r.typingEl) r.typingEl.remove();
-    r.typingEl = typingNode(who, r.nextOnServer ? '발언 중' : '답변 준비 중');
-    r.typingWho = who;
+  const whoList = (r.pendingWho && r.pendingWho.length)
+    ? r.pendingWho : [r.nextOnServer || nextSpeaker(r)];
+  const key = whoList.join(',');
+  if (!r.typingEls || r.typingWho !== key){
+    cancelTyping(r);
+    r.typingEls = whoList.map(w => typingNode(w, '답변 준비 중'));
+    r.typingWho = key;
   }
-  chatRoom.appendChild(r.typingEl);
+  r.typingEls.forEach(el => chatRoom.appendChild(el));
 }
 function cancelTyping(r){
-  if (r.typingEl){ r.typingEl.remove(); r.typingEl = null; r.typingWho = null; }
+  if (r.typingEls) r.typingEls.forEach(el => el.remove());
+  if (r.typingEl) r.typingEl.remove();
+  r.typingEls = null; r.typingEl = null; r.typingWho = null;
 }
 function cancelOnServer(r){
   if (r && r.meetId && token()){
@@ -1705,13 +1709,15 @@ function ingestMeeting(r, mid, list, initial){
     }
   });
   const created = new Date(list[0].created_at || 0).getTime();
-  const pend = list.filter(it => it.status === 'pending' && bySource(it) !== null)
-                   .sort((a, b) => (a.turn_index || 1) - (b.turn_index || 1))[0];
+  const pendList = list.filter(it => it.status === 'pending' && bySource(it) !== null)
+                   .sort((a, b) => (a.turn_index || 1) - (b.turn_index || 1));
+  const pend = pendList[0];
   const latest = !r.lastMeetAt || created >= r.lastMeetAt;
   if (latest){
     r.meetId = mid;
     r.lastMeetAt = Math.max(r.lastMeetAt, created);
     r.nextOnServer = pend ? agentOf(pend.source) : null;
+    r.pendingWho = pendList.map(it => agentOf(it.source));
     r.pending = !!pend && (Date.now() - created < 20 * 60 * 1000);
     if (initial){
       // 첫 실행: 과거 피드는 대화 이력으로만 보여주고 발언권은 0부터 새로 센다
