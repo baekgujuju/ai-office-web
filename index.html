@@ -996,6 +996,37 @@ function bindInput(input, btn, key){
 bindInput(inputRoom, sendRoomBtn, 'room');
 bindInput(inputDm, sendDmBtn, 'dm');
 
+/* 대화 화면 탭 시 키보드 내리기: 입력창을 눌러 키보드가 올라온 상태에서
+   대화 영역(.chat)을 가볍게 탭하면 포커스를 풀어 키보드를 내리고
+   입력바가 원래 위치(화면 맨 아래)로 돌아간다.
+   스크롤 드래그(10px 이상 이동)에서는 내리지 않는다. */
+function dismissKeyboard(){
+  const el = document.activeElement;
+  if (el && /^(TEXTAREA|INPUT|SELECT)$/.test(el.tagName)) el.blur();
+}
+let chatTapStart = null;
+document.addEventListener('touchstart', e => {
+  const t = e.touches[0];
+  chatTapStart = {x: t.clientX, y: t.clientY, time: Date.now(), target: e.target};
+}, {passive: true});
+document.addEventListener('touchend', e => {
+  if (!chatTapStart) return;
+  const t = e.changedTouches[0];
+  const moved = Math.hypot(t.clientX - chatTapStart.x, t.clientY - chatTapStart.y);
+  const target = chatTapStart.target;
+  const elapsed = Date.now() - chatTapStart.time;
+  chatTapStart = null;
+  if (moved > 10 || elapsed > 600) return;
+  if (!target.closest || !target.closest('.chat')) return;
+  if (target.closest('textarea,input,select,button,a,label')) return;
+  dismissKeyboard();
+}, {passive: true});
+document.addEventListener('click', e => {
+  if (!e.target.closest || !e.target.closest('.chat')) return;
+  if (e.target.closest('textarea,input,select,button,a,label')) return;
+  dismissKeyboard();
+});
+
 /* ================= 네트워크 ================= */
 function setLive(kind){
   const dot = $('liveDot'), tag = $('liveTag');
