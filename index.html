@@ -322,7 +322,8 @@ function roomData(r){
     spoken: r.spoken, counts: r.counts, ended: !!r.ended, lastMeetAt: r.lastMeetAt,
     upd: r.upd || 0,
     participants: Array.isArray(r.participants) ? r.participants : null,
-    queuedText: r.queuedText || null,
+    queuedText: r.queuedText || null, notice: r.notice || null,
+    offReasons: r.offReasons || null, ctxWarned: !!r.ctxWarned,
     msgs: r.msgs.slice(-MAX_MSGS), dmMsgs: dm};
 }
 function writeState(){
