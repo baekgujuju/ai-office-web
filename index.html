@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#f2f3f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0b0e" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="ui.css?v=8">
+<link rel="stylesheet" href="ui.css?v=9">
 <script src="config.js?v=4"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -51,6 +51,7 @@
       </div>
     </div>
     <div class="sfoot">
+      <button class="newroombtn" id="pushBtn" type="button">🔔 새 발언 알림 켜기</button>
       <button class="newroombtn" id="newRoomBtn" aria-expanded="false">+ 새 안건</button>
       <div class="newrow hidden" id="newRow">
         <p class="invlab">누구랑 회의할까요?</p>
@@ -1840,6 +1841,12 @@ async function boot(){
   if (!token()) return;
   mountRoom(cur);
   booted = true;
+  refreshPushBtn();
+  if ('Notification' in window && Notification.permission === 'granted'
+      && 'serviceWorker' in navigator){
+    ensurePushSubscription().catch(() => {});
+  }
+  clearBadge();
   startPolling();
   writeState();
 }
@@ -1871,6 +1878,63 @@ document.addEventListener('focusin', () => setTimeout(fitViewport, 60));
 window.addEventListener('resize', fitViewport);
 window.addEventListener('orientationchange', () => setTimeout(fitViewport, 120));
 fitViewport();
+
+/* ---------- 푸시 알림 + 홈 화면 배지 ---------- */
+function b64ToBytes(b64){
+  const pad = '='.repeat((4 - b64.length % 4) % 4);
+  const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, c => c.charCodeAt(0));
+}
+async function clearBadge(){
+  try{ if (navigator.clearAppBadge) await navigator.clearAppBadge(); }catch(e){}
+  if (token()) api('/api/push/read', {method: 'POST', body: '{}'}).catch(() => {});
+}
+async function ensurePushSubscription(){
+  const reg = await navigator.serviceWorker.register('sw.js');
+  await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub){
+    const d = await api('/api/push/vapid-public-key');
+    sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: b64ToBytes(d.key),
+    });
+  }
+  await api('/api/push/subscribe', {method: 'POST',
+    body: JSON.stringify({subscription: sub.toJSON()})});
+  return sub;
+}
+function refreshPushBtn(){
+  const btn = $('pushBtn');
+  if (!btn) return;
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)
+      || !('Notification' in window)){
+    btn.textContent = '🔔 이 기기는 알림 미지원';
+    btn.disabled = true;
+  }else if (Notification.permission === 'granted'){
+    btn.textContent = '🔔 새 발언 알림 켜짐';
+  }else if (Notification.permission === 'denied'){
+    btn.textContent = '🔔 알림 차단됨 (설정에서 허용)';
+  }else{
+    btn.textContent = '🔔 새 발언 알림 켜기';
+  }
+}
+$('pushBtn').addEventListener('click', async () => {
+  try{
+    const perm = await Notification.requestPermission();
+    refreshPushBtn();
+    if (perm !== 'granted') return;
+    await ensurePushSubscription();
+    refreshPushBtn();
+    alert('알림이 켜졌습니다. 새 발언이 오면 알림과 홈 화면 배지로 알려드립니다.');
+  }catch(e){
+    alert('알림 설정에 실패했습니다: ' + e.message);
+  }
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') clearBadge();
+});
+window.addEventListener('focus', clearBadge);
 
 loadState();
 applyTheme();
