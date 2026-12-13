@@ -1036,10 +1036,7 @@ const hintRoom = $('hintRoom'), hintDm = $('hintDm');
 const dmTo = $('dmTo');
 
 function busyOf(key){
-  const r = act();
-  if (!r) return false;
-  if (key === 'room') return !!r.pending;
-  return false;
+  return false;   // 대표님 전송은 발언 중에도 막지 않는다
 }
 function refreshSend(key){
   const e = attachEls[key];
@@ -1627,7 +1624,6 @@ async function doSendRoom(){
   const r = act(); if (!r) return;
   const text = inputRoom.value.trim();
   if (!text && !pending.room.length) return;
-  if (r.pending && !END_RE.test(text)) return;
   if (!END_RE.test(text) && !selectedParticipants().length){
     pushMsg(r, {id: uid('l:'), k: 'sys', text: '참가자를 한 명 이상 골라주세요.', warn: true});
     scrollRoom(true); return;
@@ -1641,6 +1637,13 @@ async function doSendRoom(){
   scrollRoom(true);
 
   if (END_RE.test(text)){ endMeeting('keyword'); return; }
+  if (r.pending && r.meetId){
+    /* 끼어든 말씀 우선: 진행 중 회의의 남은 턴은 취소하고 새 말씀으로 이어간다 */
+    ignoredMeetings.add(r.meetId);
+    cancelOnServer(r);
+    r.pending = false; r.nextOnServer = null;
+    cancelTyping(r);
+  }
   if (r.ended){
     pushMsg(r, {id: uid('l:'), k: 'sys', text: '회의가 종료된 상태입니다. 발언권 기준을 다시 고르면 새 회의로 이어집니다.'});
     scrollRoom(true); refreshSend('room'); return;
