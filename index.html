@@ -2,7 +2,7 @@
 <html lang="ko" data-theme="auto">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>AI 회의실</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon-v2.png">
@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#f2f3f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0b0e" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="ui.css?v=4">
+<link rel="stylesheet" href="ui.css?v=5">
 <script src="config.js?v=4"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -53,12 +53,12 @@
     <div class="sfoot">
       <button class="newroombtn" id="newRoomBtn" aria-expanded="false">+ 새 안건</button>
       <div class="newrow hidden" id="newRow">
+        <p class="invlab">누구랑 회의할까요?</p>
+        <div class="partchips" id="newRoomParts"></div>
         <div class="newrowline">
           <input id="newRoomInput" type="text" maxlength="40" autocomplete="off" placeholder="새 안건 이름" aria-label="새 안건 이름">
           <button class="applybtn" id="newRoomAdd">추가</button>
         </div>
-        <p class="invlab">누구랑 회의할까요?</p>
-        <div class="partchips" id="newRoomParts"></div>
       </div>
       <div class="hintline">안건방 목록은 이 기기에 저장됩니다</div>
     </div>
@@ -658,7 +658,7 @@ newRoomBtn.addEventListener('click', () => {
     newRoomSel = approvedParticipants().map(p => p.id);
     renderNewRoomParts();
     refreshParticipants();
-    newRoomInput.focus();
+    /* 참가자부터 고르게 이름 입력에 자동 포커스하지 않는다(키보드·확대 방지) */
   }
 });
 newRoomAdd.addEventListener('click', submitNewRoom);
