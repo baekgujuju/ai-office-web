@@ -252,7 +252,8 @@ const AG = {
 };
 const token = () => localStorage.getItem('sessionToken');
 const agentOf = src => src === 'pickle' ? 'pickle' : (src === 'agent-room' ? 'muse' : src);
-const agOf = sp => AG[sp] || {name: sp, short: sp, img: '', cls: 'guest', target: sp, role: '초대 참가자'};
+const GUEST_IMG = {'agent-b9aebbb6': 'duljjae.png?v=20261213'};
+const agOf = sp => AG[sp] || {name: sp, short: sp, img: GUEST_IMG[sp] || '', cls: 'guest', target: sp, role: '초대 참가자'};
 const pad2 = n => (n < 10 ? '0' : '') + n;
 const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const mk = (tag, cls, text) => {
