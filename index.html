@@ -2047,8 +2047,8 @@ async function pollReplies(){
 let feedTimer = null, replyTimer = null, shown = true, lastPullAt = 0;
 function startPolling(){
   stopPolling();
-  feedTimer = setInterval(() => { if (shown){ pollFeed(false); refreshParticipants(); } }, 3000);
-  replyTimer = setInterval(() => { if (shown) pollReplies(); }, 3000);
+  feedTimer = setInterval(() => { if (shown){ pollFeed(false); refreshParticipants(); } }, 1000);
+  replyTimer = setInterval(() => { if (shown) pollReplies(); }, 1000);
 }
 function stopPolling(){
   if (feedTimer){ clearInterval(feedTimer); feedTimer = null; }
@@ -2493,7 +2493,7 @@ ready = false;
 if (token()){ boot(); setTimeout(() => {
   if ('Notification' in window && Notification.permission === 'granted')
     ensurePushSubscription().catch(() => {});
-}, 3000); } else { showLogin(); }
+}, 1000); } else { showLogin(); }
 
 /* 검수용 훅 (동작에는 영향 없음) */
 window.__office = {
