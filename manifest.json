@@ -1,6 +1,6 @@
 {
-  "name": "AI 비서실",
-  "short_name": "AI 비서실",
+  "name": "AI 회의실",
+  "short_name": "AI 회의실",
   "start_url": ".",
   "display": "standalone",
   "background_color": "#141416",
