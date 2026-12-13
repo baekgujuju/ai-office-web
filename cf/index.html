@@ -1898,6 +1898,19 @@ function matchRoomPending(q){
 function ingestMeeting(r, mid, list, initial){
   if (ignoredMeetings.has(mid)) return 0;
   const max = list[0].max_turns || list.length;
+  /* 에이전트 호출 공지는 대표님 말씀이 아니다: 전문 말풍선을 숨기고 한 줄로만 남긴다 */
+  const isAnnounce = list.some(it => String(it.message || '').startsWith('[공지]'));
+  if (isAnnounce){
+    const ids = new Set(list.flatMap(it => ['u:' + it.id, 'm:' + it.id]));
+    const before = r.msgs.length;
+    r.msgs = r.msgs.filter(m => !ids.has(m.id));
+    let added = 0;
+    if (!r.msgs.some(m => m.id === 'notice:' + mid)){
+      const head = String((list.find(it => it.reply) || {}).reply || '에이전트 호출').split('\n')[0].slice(0, 40);
+      if (pushMsg(r, {id: 'notice:' + mid, k: 'sys', text: '에이전트 호출 공지 · ' + head})) added++;
+    }
+    return added + (before !== r.msgs.length ? 1 : 0);
+  }
   let added = 0;
   list.forEach(it => {
     if (bySource(it) === null) return;
