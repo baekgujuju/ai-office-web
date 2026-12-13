@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#f2f3f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0b0e" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="ui.css?v=10">
+<link rel="stylesheet" href="ui.css?v=11">
 <script src="config.js?v=4"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -450,6 +450,10 @@ function agentNode(sp, text, badge, time){
   meta.appendChild(mk('b', '', a.short));
   if (badge) meta.appendChild(mk('span', 'badge ' + a.cls, badge));
   meta.appendChild(mk('span', 'time', time || nowHM()));
+  const rb = mk('button', 'replybtn', '답글');
+  rb.type = 'button';
+  rb.addEventListener('click', () => setReplyTarget(sp, text));
+  meta.appendChild(rb);
   const b = mk('div', 'bubble', text);
   w.appendChild(meta); w.appendChild(b); d.appendChild(img); d.appendChild(w);
   return d;
