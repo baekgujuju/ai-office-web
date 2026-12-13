@@ -1327,9 +1327,25 @@ async function partAction(id, action){
 async function refreshParticipants(){
   if (!token()) return;
   try{
-    const d = await api('/api/participants');
+    let d = await api('/api/participants');
+    /* 서버 재배포로 승인 참가자 명단이 지워졌으면 이 기기 백업으로 복원 */
+    try{
+      const backup = JSON.parse(localStorage.getItem('aiOffice.guests.v1') || '[]');
+      const known = new Set((d.items || []).map(p => p.id));
+      const missing = backup.filter(g => g && g.id && !known.has(g.id));
+      if (missing.length){
+        await api('/api/participants/restore', {method: 'POST',
+          body: JSON.stringify({participants: missing})});
+        d = await api('/api/participants');
+      }
+    }catch(e){}
     if (Array.isArray(d.items) && d.items.length){
       participantsList = d.items;
+      try{
+        const guests = d.items.filter(p => !p.builtin && p.status === 'approved')
+          .map(p => ({id: p.id, name: p.name}));
+        if (guests.length) localStorage.setItem('aiOffice.guests.v1', JSON.stringify(guests));
+      }catch(e){}
       participantsList.forEach(p => {
         if (!p.builtin && p.status === 'approved'){
           AG[p.id] = {name: p.name, short: p.name, img: '', cls: 'guest',
