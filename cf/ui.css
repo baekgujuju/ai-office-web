@@ -495,7 +495,7 @@
 .offreasonlab{font-size:13px;opacity:.65}
 
 .sfoot{display:flex;flex-direction:column;gap:8px}
-.sfootbtn{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:0 14px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--text);font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;text-decoration:none;box-sizing:border-box;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.sfootbtn{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:0 12px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--text);font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;text-decoration:none;box-sizing:border-box;box-shadow:0 1px 3px rgba(0,0,0,.05)}
 .sfootbtn:active{transform:scale(.985)}
 .sfootbtn.primary{background:var(--accent);border-color:transparent;color:#fff}
 .sfootico{font-size:18px;line-height:1}

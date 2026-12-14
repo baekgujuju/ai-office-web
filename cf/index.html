@@ -46,7 +46,7 @@
         <ul class="rups" id="listPinned"></ul>
       </div>
       <div class="sgroup" id="groupNormal">
-        <div class="glab">전체 안건</div>
+        <div class="glab">전체 안건 <button type="button" id="selModeBtn" style="float:right;font-size:12px">선택</button></div><div id="selBar" class="hidden" style="padding:6px 0"><button type="button" id="selDel">선택삭제</button> <button type="button" id="selSum">선택요약</button></div>
         <ul class="rups" id="listNormal"></ul>
       </div>
     </div>
@@ -74,7 +74,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <button class="cname" id="cbarExpand" aria-expanded="false" aria-label="상단 메뉴 펼치기">
-        <b id="cbarName">전체 회의실</b><span style="font-size:10px;opacity:.5">v2260</span><span id="cbarMeta">· 0/6회</span>
+        <b id="cbarName">전체 회의실</b><span style="font-size:10px;opacity:.5">v2261</span><span id="cbarMeta">· 0/6회</span>
       </button>
       <button class="icon-btn cchev" id="cbarChev" aria-label="상단 메뉴 펼치기">
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 9 5.5 5.5L16.5 9"/></svg>
@@ -833,8 +833,10 @@ function editPanel(r){
   box.appendChild(row1); box.appendChild(row2);
   return box;
 }
+let selMode=false; const selRooms=new Set();
 function roomItem(r){
   const li = mk('li', 'ritem' + (r.id === cur ? ' on' : ''));
+  if (selMode && r.id !== MAIN_ID){ const cb=document.createElement('input'); cb.type='checkbox'; cb.checked=selRooms.has(r.id); cb.onchange=()=>{cb.checked?selRooms.add(r.id):selRooms.delete(r.id);}; li.appendChild(cb); }
   li.dataset.id = r.id;
   const row = mk('div', 'riprow');
   const open = mk('button', 'ropen');
@@ -856,6 +858,12 @@ function roomItem(r){
   if (editId === r.id) li.appendChild(editPanel(r));
   return li;
 }
+
+document.addEventListener('click', e=>{
+  if(e.target.id==='selModeBtn'){ selMode=!selMode; document.getElementById('selBar').classList.toggle('hidden',!selMode); renderSidebar(); }
+  if(e.target.id==='selDel'){ if(!selRooms.size) return; if(!confirm(selRooms.size+'개 방을 삭제할까요?')) return; rooms=rooms.filter(r=>!selRooms.has(r.id)); selRooms.clear(); if(!roomOf(cur)) cur=MAIN_ID; renderSidebar(); saveState(); mountRoom(cur); }
+  if(e.target.id==='selSum'){ const md=[...selRooms].map(id=>roomOf(id)).filter(Boolean).map(roomSummaryMd).join('\n\n---\n\n'); if(!md) return; const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([md],{type:'text/markdown'})); a.download='회의실-선택요약.md'; a.click(); }
+});
 function renderSidebar(){
   listPinned.innerHTML = ''; listNormal.innerHTML = '';
   orderedRooms().forEach(r => (r.pinned ? listPinned : listNormal).appendChild(roomItem(r)));
