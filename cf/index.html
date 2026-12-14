@@ -74,7 +74,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <button class="cname" id="cbarExpand" aria-expanded="false" aria-label="상단 메뉴 펼치기">
-        <b id="cbarName">전체 회의실</b><span style="font-size:10px;opacity:.5">v2261</span><span id="cbarMeta">· 0/6회</span>
+        <b id="cbarName">전체 회의실</b><span style="font-size:10px;opacity:.5">v2262</span><span id="cbarMeta">· 0/6회</span>
       </button>
       <button class="icon-btn cchev" id="cbarChev" aria-label="상단 메뉴 펼치기">
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 9 5.5 5.5L16.5 9"/></svg>
@@ -870,7 +870,19 @@ function renderSidebar(){
   groupPinned.classList.toggle('hidden', !rooms.some(r => r.pinned));
   roomCount.textContent = rooms.length;
 }
-function canonicalize(){ rooms.splice(0, rooms.length, ...orderedRooms()); }
+function canonicalize(){
+  const byName=new Map();
+  rooms.forEach(r=>{
+    if(r.id===MAIN_ID){ byName.set(r.id,r); return; }
+    const ex=byName.get(r.name);
+    if(!ex){ byName.set(r.name,r); return; }
+    ex.msgs=mergeMsgList(ex.msgs,r.msgs);
+    ex.participants=[...new Set([...(ex.participants||[]),...(r.participants||[])])];
+    ex.upd=Math.max(ex.upd||0,r.upd||0);
+    if(cur===r.id) cur=ex.id;
+  });
+  rooms.splice(0, rooms.length, ...orderedRooms.call(null).filter(r=>[...byName.values()].includes(r)));
+}
 function saveName(r, value){
   let v = String(value == null ? '' : value).trim();
   if (v){
