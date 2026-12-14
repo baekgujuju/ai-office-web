@@ -74,7 +74,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <button class="cname" id="cbarExpand" aria-expanded="false" aria-label="상단 메뉴 펼치기">
-        <b id="cbarName">전체 회의실</b><span style="font-size:10px;opacity:.5">v2262</span><span id="cbarMeta">· 0/6회</span>
+        <b id="cbarName">전체 회의실</b><span style="font-size:10px;opacity:.5">v2263</span><span id="cbarMeta">· 0/6회</span>
       </button>
       <button class="icon-btn cchev" id="cbarChev" aria-label="상단 메뉴 펼치기">
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 9 5.5 5.5L16.5 9"/></svg>
@@ -499,7 +499,7 @@ function mergeRoomsData(remote){
     }
     if (dirty) changed++;
   });
-  canonicalize();
+  changed += canonicalize();
   return changed;
 }
 
@@ -520,6 +520,7 @@ function applyRoomsData(data){
     });
     if (!roomOf(MAIN_ID)) rooms.unshift(Object.assign(newRoomObj('전체 회의실', MAIN_ID), {pinned: true}));
     cur = data.cur && roomOf(data.cur) ? data.cur : rooms[0].id;
+    canonicalize();
   }else{
     const main = newRoomObj('전체 회의실', MAIN_ID);
     main.pinned = true;
@@ -531,8 +532,8 @@ function applyRoomsData(data){
 function loadState(){
   let data = null;
   try{ data = JSON.parse(localStorage.getItem(LS_ROOMS) || 'null'); }catch(e){ data = null; }
-  const had = applyRoomsData(data);
   try{ sentMap = JSON.parse(localStorage.getItem(LS_SENT) || '{}') || {}; }catch(e){ sentMap = {}; }
+  const had = applyRoomsData(data);
   return had;
 }
 
@@ -865,23 +866,42 @@ document.addEventListener('click', e=>{
   if(e.target.id==='selSum'){ const md=[...selRooms].map(id=>roomOf(id)).filter(Boolean).map(roomSummaryMd).join('\n\n---\n\n'); if(!md) return; const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([md],{type:'text/markdown'})); a.download='회의실-선택요약.md'; a.click(); }
 });
 function renderSidebar(){
+  if (canonicalize()) saveState();
   listPinned.innerHTML = ''; listNormal.innerHTML = '';
   orderedRooms().forEach(r => (r.pinned ? listPinned : listNormal).appendChild(roomItem(r)));
   groupPinned.classList.toggle('hidden', !rooms.some(r => r.pinned));
   roomCount.textContent = rooms.length;
 }
+/* 같은 이름 방은 하나로 합친다. 로컬 저장본·서버 동기화본 어느 쪽에서
+   들어와도 목록을 그리기 전에 항상 거치게 해 중복이 다시 보이지 않게 한다.
+   합쳐서 사라진 방 수를 돌려준다. */
 function canonicalize(){
   const byName=new Map();
+  let removed=0;
   rooms.forEach(r=>{
     if(r.id===MAIN_ID){ byName.set(r.id,r); return; }
-    const ex=byName.get(r.name);
-    if(!ex){ byName.set(r.name,r); return; }
+    const key=String(r.name||'').trim().replace(/\s+/g,' ');
+    const ex=byName.get(key);
+    if(!ex){ byName.set(key,r); return; }
+    removed++;
     ex.msgs=mergeMsgList(ex.msgs,r.msgs);
+    const dm={};
+    new Set([...Object.keys(ex.dmMsgs||{}),...Object.keys(r.dmMsgs||{})]).forEach(k=>{
+      dm[k]=mergeMsgList((ex.dmMsgs||{})[k],(r.dmMsgs||{})[k]);
+    });
+    ex.dmMsgs=dm;
     ex.participants=[...new Set([...(ex.participants||[]),...(r.participants||[])])];
+    ex.pinned=!!(ex.pinned||r.pinned);
     ex.upd=Math.max(ex.upd||0,r.upd||0);
     if(cur===r.id) cur=ex.id;
+    Object.keys(sentMap).forEach(mid=>{ if(sentMap[mid]===r.id) sentMap[mid]=ex.id; });
+    if(typeof selRooms!=='undefined' && selRooms.has(r.id)){ selRooms.delete(r.id); selRooms.add(ex.id); }
   });
-  rooms.splice(0, rooms.length, ...orderedRooms.call(null).filter(r=>[...byName.values()].includes(r)));
+  if(removed){
+    const keep=new Set(byName.values());
+    rooms.splice(0, rooms.length, ...orderedRooms().filter(r=>keep.has(r)));
+  }
+  return removed;
 }
 function saveName(r, value){
   let v = String(value == null ? '' : value).trim();
