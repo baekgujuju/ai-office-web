@@ -74,7 +74,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <button class="cname" id="cbarExpand" aria-expanded="false" aria-label="상단 메뉴 펼치기">
-        <b id="cbarName">전체 회의실</b><span style="font-size:10px;opacity:.5">v2265</span><span id="cbarMeta">· 0/6회</span>
+        <b id="cbarName">전체 회의실</b><span style="font-size:10px;opacity:.5">v2266</span><span id="cbarMeta">· 0/6회</span>
       </button>
       <button class="icon-btn cchev" id="cbarChev" aria-label="상단 메뉴 펼치기">
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 9 5.5 5.5L16.5 9"/></svg>
@@ -324,7 +324,7 @@ function roomData(r){
     spoken: r.spoken, counts: r.counts, ended: !!r.ended, lastMeetAt: r.lastMeetAt,
     upd: r.upd || 0,
     participants: Array.isArray(r.participants) ? r.participants : null,
-    queuedText: r.queuedText || null, notice: r.notice || null,
+    queuedText: r.queuedText || null, notice: r.notice || null, clearedAt: r.clearedAt || 0,
     offReasons: r.offReasons || null, ctxWarned: !!r.ctxWarned,
     msgs: r.msgs.slice(-MAX_MSGS), dmMsgs: dm};
 }
@@ -476,7 +476,17 @@ function mergeRoomsData(remote){
       if (JSON.stringify(union) !== JSON.stringify(local.participants || [])){ local.participants = union; }
     }
     const beforeSig = JSON.stringify(local.msgs);
-    local.msgs = mergeMsgList(local.msgs, rr.msgs);
+    const rClear = Number(rr.clearedAt || 0), lClear = Number(local.clearedAt || 0);
+    if (rClear > lClear){
+      /* 다른 기기에서 비운 방: 옛 말풍선을 합집합으로 되살리지 않는다 */
+      local.msgs = (rr.msgs || []).slice();
+      local.clearedAt = rClear;
+    }else if (lClear > rClear){
+      /* 이 기기에서 비운 뒤의 서버 옛본은 무시한다 */
+      local.msgs = local.msgs.slice();
+    }else{
+      local.msgs = mergeMsgList(local.msgs, rr.msgs);
+    }
     const dm = {};
     new Set([...Object.keys(local.dmMsgs || {}), ...Object.keys(rr.dmMsgs || {})]).forEach(k => {
       dm[k] = mergeMsgList((local.dmMsgs || {})[k], (rr.dmMsgs || {})[k]);
@@ -967,7 +977,7 @@ sList.addEventListener('click', e => {
   if (a === 'delete'){
     if (r.id === MAIN_ID){
       if (!confirm('전체 회의실 대화를 모두 비울까요? 방은 남고 대화 내용만 지워집니다.')) return;
-      r.msgs = []; r.spoken = 0; r.counts = {}; r.ended = false;
+      r.msgs = []; r.spoken = 0; r.counts = {}; r.ended = false; r.clearedAt = Date.now();
       r.pending = false; r.ctxWarned = false; r.upd = Date.now();
       editId = null; editDraft = null;
       mountRoom(MAIN_ID); renderSidebar(); saveState();
@@ -1262,7 +1272,7 @@ function setChip(kind, text){
   stateChip.className = 'chip ' + kind;
   stateText.textContent = text;
 }
-const DEFAULT_NOTICE = '업무공유폴더 https://drive.google.com/drive/mobile/folders/1zwdtgEoAf2nNKMk-gNrzKP-VSVekC32J · 에이전트 서로 호출법: 공지만으로는 상대 차례가 생기지 않습니다. POST /api/agent/announce 에 participants(상대 id)를 지정하거나 POST /api/agent/start-room 으로 상대 참가자 안건방을 만드세요. 옹=muse, 피클=pickle, 둘째=agent-b9aebbb6';
+const DEFAULT_NOTICE = '업무공유폴더 https://drive.google.com/drive/mobile/folders/1zwdtgEoAf2nNKMk-gNrzKP-VSVekC32J · 에이전트 서로 호출법: 서로 질문할 때는 이름 앞에 @를 붙이세요(@옹/@둘째/@피클). @지목된 에이전트에게만 우선 차례가 생기고, 지목이 없으면 상대 차례가 자동 생성됩니다. POST /api/agent/announce 에 participants(상대 id)를 지정하거나 POST /api/agent/start-room 으로 상대 참가자 안건방을 만들 수도 있습니다. 옹=muse, 피클=pickle, 둘째=agent-b9aebbb6';
 let noticeOpen = false;
 document.addEventListener('click', e => {
   if (e.target && e.target.id === 'noticeToggle'){
@@ -2089,6 +2099,7 @@ function ingestFeed(items, initial){
     if (dest === '__dm__'){ ingestDmFeed(list); return; }
     const r = roomOf(dest);
     if (!r) return;
+    if (r.clearedAt && new Date(list[0].created_at || 0).getTime() < r.clearedAt) return;
     const added = ingestMeeting(r, mid, list, !!initial);
     if (added && ready && r.id === cur){
       renderRoom();
