@@ -74,7 +74,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <button class="cname" id="cbarExpand" aria-expanded="false" aria-label="상단 메뉴 펼치기">
-        <b id="cbarName">전체 회의실</b><span style="font-size:10px;opacity:.5">v2264</span><span id="cbarMeta">· 0/6회</span>
+        <b id="cbarName">전체 회의실</b><span style="font-size:10px;opacity:.5">v2265</span><span id="cbarMeta">· 0/6회</span>
       </button>
       <button class="icon-btn cchev" id="cbarChev" aria-label="상단 메뉴 펼치기">
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 9 5.5 5.5L16.5 9"/></svg>
@@ -1124,16 +1124,16 @@ chatRoom.addEventListener('scroll', () => {
   }
   const y = chatRoom.scrollTop;
   const compact = topbar.classList.contains('compact');
-  if (y <= 10){ if (compact) setCompact(false); }
-  else if (y < lastY - 40){ if (compact) setCompact(false); }
-  else if (y > 40 && y >= lastY && !compact){ setCompact(true); }
+  /* 스크롤로는 펼치지 않음: 한번 작아지면 메뉴펼침·필수공지 클릭 때만 펼침 */
+  if (y > 40 && y >= lastY && !compact){ setCompact(true); }
   lastY = y;
 });
-chatRoom.addEventListener('wheel', e => {
-  if (e.deltaY < 0 && topbar.classList.contains('compact') && !progScroll && !layoutLock) setCompact(false);
-}, {passive: true});
 cbarExpand.addEventListener('click', () => { setCompact(false); lastY = chatRoom.scrollTop; });
 cbarChev.addEventListener('click', () => { setCompact(false); lastY = chatRoom.scrollTop; });
+$('noticeBar').addEventListener('click', e => {
+  if (e.target.id === 'noticeEdit') return;
+  setCompact(false); lastY = chatRoom.scrollTop;
+});
 cbarMenu.addEventListener('click', openDrawer);
 /* 대화창 클릭 시 상단 메뉴 바로 소형화 (버튼·링크·입력 요소 클릭은 방해하지 않음) */
 function compactOnChatClick(e){
@@ -1159,7 +1159,6 @@ function showTab(which){
   panelRoom.classList.toggle('hidden', !room);
   panelDm.classList.toggle('hidden', room);
   layoutLock = false; lastY = 0;
-  setCompact(false);
   requestAnimationFrame(() => {
     if (room){ scrollRoom(false); }
     else {
@@ -1223,7 +1222,6 @@ function mountRoom(id){
   customOpen = false;
   customRow.classList.add('hidden');
   layoutLock = false; lastY = 0;
-  setCompact(false);
 
   renderDmThreads(next);
   renderParticipants();
