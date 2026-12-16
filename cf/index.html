@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#f2f3f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0b0e" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="ui.css?v=2338">
+<link rel="stylesheet" href="ui.css?v=2339">
 <script src="config.js?v=4"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -74,7 +74,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <button class="cname" id="cbarExpand" aria-expanded="false" aria-label="상단 메뉴 펼치기">
-        <b id="cbarName">전체 회의실</b><span style="font-size:10px;opacity:.5">v2266</span><span id="cbarMeta">· 0/6회</span>
+        <b id="cbarName">전체 회의실</b><span class="verpill" id="cbarVer" title="최신 배포 버전">v2268</span><span id="cbarMeta">· 0/6회</span>
       </button>
       <button class="icon-btn cchev" id="cbarChev" aria-label="상단 메뉴 펼치기">
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 9 5.5 5.5L16.5 9"/></svg>
@@ -85,7 +85,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <div class="brandwrap">
-        <div class="brand"><span class="dot" id="liveDot"></span>AI 회의실<span class="demo-tag" id="liveTag">연결 중</span></div>
+        <div class="brand"><span class="dot" id="liveDot"></span>AI 회의실<span class="demo-tag" id="liveTag">연결 중</span><span class="verpill" id="verPill" title="최신 배포 버전">v2268</span></div>
         <div class="rnow"><span class="rnow-lab">안건</span><b id="roomNow">전체 회의실</b><span class="rpin hidden" id="roomNowPin" aria-hidden="true">📌</span></div>
       </div>
       <button class="icon-btn" id="themeBtn" aria-label="테마 바꾸기" title="테마: 자동">
@@ -2606,6 +2606,35 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') clearBadge();
 });
 window.addEventListener('focus', clearBadge);
+
+/* 최신 배포 버전 배지 — GitHub main 최신 커밋(vNNNN · sha)을 읽어 상단에 항상 표시한다 */
+const APP_VERSION_FALLBACK = 'v2268';
+function setVersionBadge(label, when){
+  document.querySelectorAll('.verpill').forEach(el => {
+    el.textContent = label;
+    el.title = '최신 배포 버전 ' + label + (when ? ' (' + when + ')' : '');
+  });
+}
+async function refreshVersionBadge(){
+  setVersionBadge(APP_VERSION_FALLBACK);
+  try{
+    const r = await fetch('https://api.github.com/repos/baekgujuju/ai-office-web/commits/main', {
+      headers: {Accept: 'application/vnd.github+json'}, cache: 'no-store'
+    });
+    if (!r.ok) return;
+    const d = await r.json();
+    const sha = String((d && d.sha) || '').slice(0, 7);
+    const subj = String((d && d.commit && d.commit.message) || '').split('\n')[0];
+    const m = subj.match(/(?:^|\s)(v\d{3,})\b/);
+    const label = [m ? m[1] : '', sha].filter(Boolean).join(' · ');
+    if (!label) return;
+    const iso = d && d.commit && d.commit.committer && d.commit.committer.date;
+    let when = '';
+    try{ if (iso) when = new Date(iso).toLocaleString('ko-KR', {month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit'}); }catch(e){}
+    setVersionBadge(label, when);
+  }catch(e){}
+}
+refreshVersionBadge();
 
 loadState();
 applyTheme();
