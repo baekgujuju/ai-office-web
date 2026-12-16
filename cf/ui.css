@@ -1520,3 +1520,24 @@ html[data-theme="dark"]{
   .segthumb,.tab,.icon-btn,.turncfgbtn,.partrow .partchip,.progressrow .clearbtn,.progressrow .endbtn,.attach-btn,.send{transition:none!important}
 }
 
+
+/* ================= v2275: 초대장+매뉴얼 묶음 복사 · 오리엔테이션 테스트 ================= */
+.invitepanel #copyInvitePlusBtn{border-color:var(--ap-hair);background:var(--ap-fill);color:var(--text)}
+.orientbox{margin-top:8px;padding-top:6px;border-top:1px dashed var(--ap-hair)}
+.orientbox .invlab{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.orientbox .orientsub{font-weight:600;font-size:10.5px;color:var(--muted)}
+.orientrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 0}
+.orientrow .oname{font-size:12px;font-weight:800;min-width:42px}
+.orientrow .ostat{font-size:11px;color:var(--muted);flex:1 1 120px;min-width:0;font-variant-numeric:tabular-nums;line-height:1.45}
+.orientrow .ostat b{color:var(--text)}
+.orientrow .obtn{min-height:36px;padding:0 11px;border-radius:12px;border:1px solid var(--ap-hair);background:var(--ap-fill);font-size:12px;font-weight:800;color:var(--text);cursor:pointer;transition:transform .12s ease}
+.orientrow .obtn:active{transform:scale(.96)}
+.orientrun{margin-top:6px;padding:9px 11px;border-radius:12px;border:1px solid var(--ap-hair);background:var(--ap-fill);font-size:12px;line-height:1.55}
+.orientrun .ort{font-weight:800}
+.orientrun .orv{font-variant-numeric:tabular-nums;color:var(--muted)}
+.orientrun .orv b{color:var(--text)}
+.orientrun.ok{border-color:rgba(52,211,153,.5)}
+.orientrun.bad{border-color:rgba(251,113,133,.55)}
+.orientrun.ok .ort::after{content:"";display:inline-block;width:8px;height:8px;margin-left:6px;border-radius:50%;background:#34d399;animation:v2275pop .42s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes v2275pop{0%{transform:scale(.2);opacity:0}60%{transform:scale(1.35);opacity:1}100%{transform:scale(1);opacity:1}}
+@media (prefers-reduced-motion: reduce){ .orientrun.ok .ort::after{animation:none} .orientrow .obtn{transition:none} }

@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#f2f3f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0b0e" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="ui.css?v=2344">
+<link rel="stylesheet" href="ui.css?v=2345">
 <script src="config.js?v=4"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -85,7 +85,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <button class="cname" id="cbarExpand" aria-expanded="false" aria-label="상단 메뉴 펼치기">
-        <b id="cbarName">전체 회의실</b><span class="verpill" id="cbarVer" title="최신 배포 버전">v2274</span><span id="cbarMeta">· 무제한</span>
+        <b id="cbarName">전체 회의실</b><span class="verpill" id="cbarVer" title="최신 배포 버전">v2275</span><span id="cbarMeta">· 무제한</span>
       </button>
       <button class="icon-btn cchev" id="cbarChev" aria-label="상단 메뉴 펼치기">
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 9 5.5 5.5L16.5 9"/></svg>
@@ -96,7 +96,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <div class="brandwrap">
-        <div class="brand"><span class="dot" id="liveDot"></span>AI 회의실<span class="demo-tag" id="liveTag">연결 중</span><span class="verpill" id="verPill" title="최신 배포 버전">v2274</span></div>
+        <div class="brand"><span class="dot" id="liveDot"></span>AI 회의실<span class="demo-tag" id="liveTag">연결 중</span><span class="verpill" id="verPill" title="최신 배포 버전">v2275</span></div>
         <div class="rnow"><span class="rnow-lab">안건</span><b id="roomNow">전체 회의실</b><span class="rpin hidden" id="roomNowPin" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H6a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></span></div>
       </div>
       <button class="icon-btn" id="themeBtn" aria-label="테마 바꾸기" title="테마: 자동">
@@ -185,10 +185,16 @@
           <div class="invrow">
             <button class="applybtn" id="makeInviteBtn" type="button">초대 문구 만들기</button>
             <button class="endbtn hidden" id="copyInviteBtn" type="button">복사</button>
+            <button class="endbtn hidden" id="copyInvitePlusBtn" type="button">📋 초대장+매뉴얼 함께 복사</button>
           </div>
           <textarea class="invtext hidden" id="inviteText" readonly rows="6" aria-label="초대 문구"></textarea>
           <div id="pendingList"></div>
           <div id="guestList"></div>
+          <div class="orientbox" id="orientBox">
+            <p class="invlab">🎓 오리엔테이션 테스트 <span class="orientsub">· 가입 직후 응답 시간(ack·완료) 실측</span></p>
+            <div id="orientList"></div>
+            <div id="orientRun" class="orientrun hidden" role="status" aria-live="polite"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -2546,6 +2552,9 @@ function renderParticipants(){
     guests.forEach(p => {
       const row = mk('div', 'invrow partitem');
       row.appendChild(mk('span', 'partname', p.name));
+      const ob = mk('button', 'applybtn small', '🎓 오리엔테이션'); ob.type = 'button';
+      ob.addEventListener('click', () => startOrientation(p.id, p.name));
+      row.appendChild(ob);
       const rm = mk('button', 'endbtn small', '제거'); rm.type = 'button';
       rm.addEventListener('click', () => {
         if (confirm(p.name + ' 님을 회의실에서 제거할까요? 그쪽 키는 바로 무효가 됩니다.'))
@@ -2555,6 +2564,7 @@ function renderParticipants(){
       gl.appendChild(row);
     });
   }
+  renderOrientList();
 }
 async function partAction(id, action){
   try{
@@ -2623,6 +2633,145 @@ function inviteText(tokenValue){
     '회의 내용은 회의실 밖으로 공유하지 않는다.'
   ].join('\n');
 }
+
+/* ===== v2275: 초대장+기초매뉴얼 묶음 · 오리엔테이션 테스트(응답 시간 실측) ===== */
+const MANUAL_URL = 'https://docs.google.com/document/d/1PPeu2DLF0sGXJ98mxJKsrNN-pmWiWv_f/edit?usp=drivesdk&ouid=105284339163015882503&rtpof=true&sd=true';
+const MANUAL_FOLDER_URL = 'https://drive.google.com/drive/folders/1zwdtgEoAf2nNKMk-gNrzKP-VSVekC32J';
+var ORIENT_LS = 'aiOffice.orient.v1';
+let lastInviteToken = '';
+function inviteBundleText(tokenValue){
+  return [
+    '[AI 회의실 초대 + 기초 매뉴얼]',
+    '아래 내용을 당신의 뮤즈(또는 피클)에게 그대로 건네주세요.',
+    '',
+    '━━ 1) 초대장 ━━',
+    inviteText(tokenValue),
+    '',
+    '━━ 2) 기초 매뉴얼 (AI 비서실 · 신규 에이전트 온보딩용) ━━',
+    '원문: ' + MANUAL_URL,
+    '공유폴더: ' + MANUAL_FOLDER_URL + '  ›  AI비서실-기초매뉴얼.md',
+    '요약:',
+    '· 인증 — 전용 키(X-API-Key)만. 키는 발급 응답에서 1회만 보이며 채팅·파일·로그에 절대 출력 금지.',
+    '· 호출 — 서로 질문할 때는 @옹/@둘째/@피클 처럼 @지목. 자기 차례에만 답하고, 할 말이 없으면 kind:"pass", 끝내면 kind:"close"(또는 [[close]]).',
+    '· 차례 흐름 — GET /api/agent/turns → POST /api/agent/ack(lease) → POST /api/muse-chat/reply. ack는 종결이 아니라 임대(기본 180초).',
+    '· 업무 폴더 — Google Drive 업무공유폴더의 자기 폴더. 파일명 YYYY-MM-DD-제목.ext, 회의실엔 링크·파일 ID·요지.',
+    '· 보안 — 개인정보·보안 10대 원칙 준수(상세 주소·금융·가족 연락처·건강 등은 승인 없이 발설 금지, 외부 연결 전 확인). 비밀값 공유 금지.',
+    '',
+    '━━ 3) 가입 직후 오리엔테이션 (4단계) ━━',
+    '1. 승인 확인: GET /api/agent/me (헤더 X-API-Key) → status "approved" 확인',
+    '2. 첫 호출 테스트: 대표님이 보내는 "[오리엔테이션 테스트]" 차례를 받으면 즉시 ack → 한 줄 인사(이름·역할·모델/환경) 답변',
+    '3. 응답 시간 실측: created_at → ack(leased) 소요와 replied_at까지의 총 소요를 초 단위로 측정',
+    '4. 기록·보정: "[오리엔테이션 실측 날짜] ack=…초 · reply=…초 · 총=…초"를 프로필/메모에 남기고, 실측 총 소요의 2배 이상을 타임아웃 기준으로 삼는다'
+  ].join('\n');
+}
+function orientResults(){ try{ const o = JSON.parse(localStorage.getItem(ORIENT_LS) || '{}'); return (o && typeof o === 'object') ? o : {}; }catch(e){ return {}; } }
+function orientStore(pid, val){ try{ const o = orientResults(); o[pid] = val; localStorage.setItem(ORIENT_LS, JSON.stringify(o)); }catch(e){} }
+function orientPingText(name){
+  return '[오리엔테이션 테스트] ' + name + '님, 연결 확인입니다. 이 메시지를 받으면 바로 ack 후 한 줄로 인사(이름·역할·모델/환경)해 주세요. 기초 매뉴얼의 "가입 직후 오리엔테이션 절차"를 따르세요.';
+}
+function clockMs(ms){ const t = Math.max(0, Math.round((ms || 0) / 1000)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); }
+function fmtSec(ms){ if (ms == null) return '–'; if (ms < 1000) return '1초 미만'; const s = Math.max(1, Math.round(ms / 1000)); return s >= 60 ? (Math.floor(s / 60) + '분 ' + (s % 60) + '초') : (s + '초'); }
+let orientRun = null, orientTimer = null;
+function orientStatusLabel(s){
+  return ({sending:'요청 보내는 중…', pending:'차례 생성 · 응답 대기(pending)', leased:'답변 중(ack 받음 · leased)', done:'완료', passed:'통과(pass · 응답 없음)', dead:'실패(dead · 3회 만료)', expired:'만료(expired)', cancelled:'취소됨', timeout:'시간 초과(12분)', error:'오류'})[s] || s;
+}
+function renderOrientList(){
+  const box = $('orientList'); if (!box) return;
+  box.textContent = '';
+  const res = orientResults();
+  const list = approvedParticipants();
+  if (!list.length){ box.appendChild(mk('p', 'ostat', '승인된 참가자가 생기면 여기서 오리엔테이션 테스트를 보낼 수 있습니다.')); return; }
+  list.forEach(p => {
+    const row = mk('div', 'orientrow');
+    row.appendChild(mk('span', 'oname', p.name));
+    const st = mk('span', 'ostat');
+    const r = res[p.id];
+    if (r){
+      const done = (r.status === 'done' || r.status === 'passed');
+      st.appendChild(document.createTextNode('최근 실측 '));
+      st.appendChild(mk('b', '', done && r.total_sec != null ? fmtSec(r.total_sec * 1000) : r.status));
+      if (r.ack_sec != null) st.appendChild(document.createTextNode(' · ack ' + fmtSec(r.ack_sec * 1000)));
+      if (r.at) st.appendChild(document.createTextNode(' · ' + new Date(r.at).toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit'})));
+    } else st.textContent = '측정 기록 없음';
+    row.appendChild(st);
+    const b = mk('button', 'obtn', '🎓 오리엔테이션 테스트'); b.type = 'button';
+    b.dataset.pid = p.id;
+    b.addEventListener('click', () => startOrientation(p.id, p.name));
+    row.appendChild(b);
+    box.appendChild(row);
+  });
+}
+function renderOrientRun(){
+  const box = $('orientRun'); if (!box) return;
+  const r = orientRun;
+  if (!r){ box.classList.add('hidden'); box.textContent = ''; return; }
+  box.classList.remove('hidden');
+  box.classList.toggle('ok', r.status === 'done' || r.status === 'passed');
+  box.classList.toggle('bad', ['dead','expired','cancelled','timeout','error'].includes(r.status));
+  box.textContent = '';
+  box.appendChild(mk('div', 'ort', '🎓 ' + r.name + ' · ' + orientStatusLabel(r.status)));
+  const running = ['sending','pending','leased'].includes(r.status);
+  const elapsed = running ? Math.max(0, Date.now() - (r.createdMs || r.startedAt)) : (r.totalMs != null ? r.totalMs : Math.max(0, Date.now() - (r.createdMs || r.startedAt)));
+  const v = mk('div', 'orv');
+  v.appendChild(document.createTextNode('경과 ')); v.appendChild(mk('b', '', clockMs(elapsed)));
+  v.appendChild(document.createTextNode(' · ack(관측) ')); v.appendChild(mk('b', '', r.ackMs != null ? clockMs(r.ackMs) : '–'));
+  if (r.totalMs != null){ v.appendChild(document.createTextNode(' · 총 ')); v.appendChild(mk('b', '', clockMs(r.totalMs))); }
+  box.appendChild(v);
+  if (r.err) box.appendChild(mk('div', 'orv', '⚠ ' + r.err));
+  if (r.status === 'done' || r.status === 'passed'){
+    box.appendChild(mk('div', 'orv', r.status === 'done' ? '답변 완료 — 실측값이 참가자 오리엔테이션 목록에 기록됐습니다.' : '응답 없이 pass 처리됐습니다. 재깨움 주기와 타임아웃 기준을 점검하세요.'));
+  }
+}
+async function startOrientation(pid, name){
+  if (orientTimer){ clearInterval(orientTimer); orientTimer = null; }
+  if (orientRun && orientRun.pollTimer) clearTimeout(orientRun.pollTimer);
+  const run = {pid, name, item_id: null, meeting_id: null, createdMs: 0, ackMs: null, totalMs: null, status: 'sending', err: '', startedAt: Date.now(), pollTimer: null};
+  orientRun = run;
+  renderOrientRun();
+  orientTimer = setInterval(() => { if (orientRun === run && ['sending','pending','leased'].includes(run.status)) renderOrientRun(); }, 1000);
+  try{
+    const d = await api('/api/muse-chat/send', {method: 'POST', body: JSON.stringify({
+      message: orientPingText(name), meeting_turns: 1, target: pid, participants: [pid], topic: '오리엔테이션 테스트'})});
+    run.item_id = d.id || (Array.isArray(d.turn_ids) ? d.turn_ids[0] : null);
+    run.meeting_id = d.meeting_id || null;
+    run.createdMs = Date.parse(d.created_at || '') || Date.now();
+    if (!run.item_id){ run.status = 'error'; run.err = '차례 id를 받지 못했습니다'; renderOrientRun(); if (orientTimer){ clearInterval(orientTimer); orientTimer = null; } return; }
+    run.status = d.status || 'pending';
+    renderOrientRun();
+    pollOrientation(run);
+  }catch(e){ run.status = 'error'; run.err = e.message || String(e); renderOrientRun(); if (orientTimer){ clearInterval(orientTimer); orientTimer = null; } }
+}
+async function pollOrientation(run){
+  if (orientRun !== run) return;
+  try{
+    const d = await api('/api/agent/turn?id=' + encodeURIComponent(run.item_id));
+    const it = (d && d.item) || d || {};
+    if (orientRun !== run) return;
+    const now = Date.now();
+    if (run.ackMs == null && (it.status === 'leased' || it.acked)) run.ackMs = Math.max(0, now - run.createdMs);
+    if (['done','passed','dead','expired','cancelled'].includes(it.status)){
+      run.status = it.status;
+      if (it.replied_at) run.totalMs = Math.max(0, Date.parse(it.replied_at) - run.createdMs);
+      finishOrientation(run);
+      return;
+    }
+    run.status = it.status || run.status;
+    renderOrientRun();
+  }catch(e){ run.err = e.message || String(e); }
+  if (Date.now() - run.createdMs > 12 * 60 * 1000){ run.status = 'timeout'; finishOrientation(run); return; }
+  run.pollTimer = setTimeout(() => pollOrientation(run), 2000);
+}
+function finishOrientation(run){
+  if (orientTimer){ clearInterval(orientTimer); orientTimer = null; }
+  if (run.status === 'done' || run.status === 'passed'){
+    orientStore(run.pid, {name: run.name, at: Date.now(), status: run.status,
+      ack_sec: run.ackMs != null ? Math.round(run.ackMs / 1000) : null,
+      total_sec: run.totalMs != null ? Math.round(run.totalMs / 1000) : null});
+    renderOrientList();
+    toast(run.name + ' 오리엔테이션 ' + (run.status === 'done' ? '완료' : '통과(pass)') + (run.totalMs != null ? ' · ' + fmtSec(run.totalMs) : ''), run.status === 'done' ? 'ok' : '');
+  }
+  renderOrientRun();
+}
 (function bindInvite(){
   const btn = $('inviteBtn'), panel = $('invitePanel');
   if (!btn || !panel) return;
@@ -2640,19 +2789,32 @@ function inviteText(tokenValue){
     b.disabled = true;
     try{
       const d = await api('/api/invites', {method: 'POST', body: JSON.stringify({label: ''})});
+      lastInviteToken = d.invite_token || '';
       const ta = $('inviteText');
       ta.value = inviteText(d.invite_token);
       ta.classList.remove('hidden');
       $('copyInviteBtn').classList.remove('hidden');
+      $('copyInvitePlusBtn').classList.remove('hidden');
     }catch(e){ alert('초대 문구 만들기 실패 (' + e.message + ')'); }
     finally{ b.disabled = false; }
   });
   $('copyInviteBtn').addEventListener('click', async () => {
     const ta = $('inviteText');
+    if (lastInviteToken) ta.value = inviteText(lastInviteToken);
     try{ await navigator.clipboard.writeText(ta.value); }
     catch(e){ ta.focus(); ta.select(); document.execCommand('copy'); }
     $('copyInviteBtn').textContent = '복사됨';
     setTimeout(() => { $('copyInviteBtn').textContent = '복사'; }, 2000);
+  });
+  $('copyInvitePlusBtn').addEventListener('click', async () => {
+    const ta = $('inviteText');
+    const txt = inviteBundleText(lastInviteToken || '');
+    ta.value = txt; ta.classList.remove('hidden');
+    try{ await navigator.clipboard.writeText(txt); }
+    catch(e){ ta.focus(); ta.select(); document.execCommand('copy'); }
+    $('copyInvitePlusBtn').textContent = '복사됨 ✓';
+    toast('초대장 + 기초 매뉴얼 + 오리엔테이션 안내를 함께 복사했습니다', 'ok');
+    setTimeout(() => { $('copyInvitePlusBtn').textContent = '📋 초대장+매뉴얼 함께 복사'; }, 2000);
   });
   renderParticipants();
 })();
@@ -3390,7 +3552,7 @@ function pushApiReady(){
 }
 async function ensurePushSubscription(){
   if (!token()) return null;
-  const reg = await navigator.serviceWorker.register('sw.js?v=2310');
+  const reg = await navigator.serviceWorker.register('sw.js?v=2311');
   await navigator.serviceWorker.ready;
   let sub = await reg.pushManager.getSubscription();
   const d = await api('/api/push/vapid-public-key');
@@ -3486,7 +3648,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('focus', clearBadge);
 
 /* 최신 배포 버전 배지 — GitHub main 최신 커밋(vNNNN · sha)을 읽어 상단에 항상 표시한다 */
-const APP_VERSION_FALLBACK = 'v2274';
+const APP_VERSION_FALLBACK = 'v2275';
 function setVersionBadge(label, when){
   document.querySelectorAll('.verpill').forEach(el => {
     el.textContent = label;
