@@ -85,7 +85,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <button class="cname" id="cbarExpand" aria-expanded="false" aria-label="상단 메뉴 펼치기">
-        <b id="cbarName">전체 회의실</b><span class="verpill" id="cbarVer" title="최신 배포 버전">v2271</span><span id="cbarMeta">· 무제한</span>
+        <b id="cbarName">전체 회의실</b><span class="verpill" id="cbarVer" title="최신 배포 버전">v2272</span><span id="cbarMeta">· 무제한</span>
       </button>
       <button class="icon-btn cchev" id="cbarChev" aria-label="상단 메뉴 펼치기">
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 9 5.5 5.5L16.5 9"/></svg>
@@ -96,7 +96,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <div class="brandwrap">
-        <div class="brand"><span class="dot" id="liveDot"></span>AI 회의실<span class="demo-tag" id="liveTag">연결 중</span><span class="verpill" id="verPill" title="최신 배포 버전">v2271</span></div>
+        <div class="brand"><span class="dot" id="liveDot"></span>AI 회의실<span class="demo-tag" id="liveTag">연결 중</span><span class="verpill" id="verPill" title="최신 배포 버전">v2272</span></div>
         <div class="rnow"><span class="rnow-lab">안건</span><b id="roomNow">전체 회의실</b><span class="rpin hidden" id="roomNowPin" aria-hidden="true">📌</span></div>
       </div>
       <button class="icon-btn" id="themeBtn" aria-label="테마 바꾸기" title="테마: 자동">
@@ -345,6 +345,22 @@ function stripHeader(message){
   return raw.replace(/\n\n\[안내\] 직전 대화가 필요하면[\s\S]*$/, '');
 }
 function userTextKey(s){ return String(s || '').split('\n\n[첨부')[0].trim(); }
+/* v2 릴레이 호환: 항목 종류는 kind 필드 우선, v1 항목은 본문 접두로 판정한다 */
+function v1PrefixKind(it){
+  const m = String((it && it.message) || '');
+  if (m.startsWith('[공지]')) return 'notice';
+  if (m.startsWith('[답글]')) return 'reply';
+  if (m.startsWith('[자동 회의')) return 'turn';
+  return null;
+}
+function itemKind(it){
+  const pk = v1PrefixKind(it);
+  if (pk) return pk;
+  if (it && it.kind) return it.kind;
+  if ((it && it.max_turns || 1) > 1) return 'turn';
+  return 'task';
+}
+function isMeetingItem(it){ return ((it && it.max_turns) || 1) > 1 || ['turn', 'seed', 'notice', 'reply', 'close'].includes(itemKind(it)); }
 
 /* ================= 상태 ================= */
 let rooms = [];
@@ -418,7 +434,7 @@ function saveState(){ clearTimeout(saveT); saveT = setTimeout(writeState, 300); 
 /* 안건방 동기화: 방 목록·대화를 릴레이에 올려 폰·PC가 같은 방을 본다.
    썸네일 미리보기는 기기 로컬에만 두고 동기화본에서는 뺀다. */
 const LS_SYNC_AT = 'aiOffice.roomsSyncAt.v1';
-let syncTimer = null, lastSyncHash = '', suppressSync = false;
+let syncTimer = null, lastSyncHash = '', suppressSync = false, roomsVersion = null;
 function leanAtts(atts){
   /* 미리보기(data:/blob:)는 기기 로컬에만 두고, 서버본에는 첨부 id·서버 URL만 남긴다 */
   return (atts || []).map(a => {
@@ -448,14 +464,50 @@ function nextSyncAt(){
   return t;
 }
 async function postRoomsSync(data, updatedAt){
-  let r = await api('/api/rooms-sync', {method: 'POST',
-    body: JSON.stringify({data: data, updated_at: updatedAt})});
+  const base = {data: data, updated_at: updatedAt};
+  /* v2 서버: 서버 버전 낙관적 잠금(if_version). 구 서버는 이 값을 무시한다. */
+  if (roomsVersion !== null && roomsVersion !== undefined) base.if_version = roomsVersion;
+  let r;
+  try{
+    r = await api('/api/rooms-sync', {method: 'POST', body: JSON.stringify(base)});
+  }catch(e){
+    const eb = e && e.body;
+    if (e && e.message === '409' && eb && eb.code === 'version_conflict'){
+      /* 다른 기기가 먼저 저장: 서버 최신본을 병합한 뒤 내 변경을 한 번 더 올린다 */
+      roomsVersion = Number(eb.version || 0);
+      if (eb.sync && eb.sync.data && Array.isArray(eb.sync.data.rooms)){
+        suppressSync = true;
+        try{
+          mergeRoomsData(eb.sync.data);
+          if (eb.sync.data.sentMap && typeof eb.sync.data.sentMap === 'object'){
+            const merged = Object.assign({}, sentMap);
+            Object.keys(eb.sync.data.sentMap).forEach(mid => {
+              if (droppedMids[mid]) return;
+              const dest = eb.sync.data.sentMap[mid];
+              if (dest && dest !== '__dm__' && tombstones[dest]) return;
+              if (!(mid in merged)) merged[mid] = dest;
+            });
+            sentMap = merged;
+          }
+        }finally{ suppressSync = false; }
+        writeState();
+        if (ready && act()) mountRoom(cur);
+      }
+      const retry = Object.assign({}, base, {data: roomsSyncData(), if_version: roomsVersion});
+      r = await api('/api/rooms-sync', {method: 'POST', body: JSON.stringify(retry)});
+      if (r && typeof r.version === 'number') roomsVersion = r.version;
+      return {r: r, updatedAt: updatedAt, conflicted: true};
+    }
+    throw e;
+  }
+  if (r && typeof r.version === 'number') roomsVersion = r.version;
   if (r && r.ok === false && r.sync && Number(r.sync.updated_at || 0) > 0){
-    /* 다른 기기가 더 새로운 시각으로 저장해 둔 경우: 시각을 올려 한 번 더 보낸다 */
+    /* 구 서버(v1): 다른 기기가 더 새로운 시각으로 저장해 둔 경우: 시각을 올려 한 번 더 보낸다 */
     updatedAt = Math.max(updatedAt, normAt(r.sync.updated_at) + 0.002);
     lastSyncAt = Math.max(lastSyncAt, updatedAt);
     r = await api('/api/rooms-sync', {method: 'POST',
       body: JSON.stringify({data: data, updated_at: updatedAt})});
+    if (r && typeof r.version === 'number') roomsVersion = r.version;
   }
   return {r: r, updatedAt: updatedAt};
 }
@@ -495,6 +547,8 @@ async function syncRoomsFromServer(){
   if (!token()) return 0;
   try{
     const d = await api('/api/rooms-sync');
+    if (d && typeof d.version === 'number') roomsVersion = d.version;
+    else if (d && d.sync && typeof d.sync.version === 'number') roomsVersion = d.sync.version;
     const root = roomsSyncRoot(d);
     if (!root || !Array.isArray(root.data.rooms) || !root.data.rooms.length) return 0;
     const localAt = normAt(localStorage.getItem(LS_SYNC_AT));
@@ -1620,7 +1674,7 @@ function computeAgentStates(){
   const out = {};
   approvedParticipants().forEach(p => {
     const pid = p.id;
-    const pend = (feedSnapshot.items || []).filter(it => it && it.status === 'pending' && agentOf(it.source) === pid)
+    const pend = (feedSnapshot.items || []).filter(it => it && (it.status === 'pending' || it.status === 'leased') && agentOf(it.source) === pid)
       .filter(it => {
         const t = new Date(it.created_at || 0).getTime();
         return !t || (now - t) < PENDING_TTL;
@@ -1630,7 +1684,7 @@ function computeAgentStates(){
       since = Math.max(0, ...pend.map(it => {
         const t = new Date(it.created_at || 0).getTime(); return t ? now - t : 0;
       }));
-      leased = pend.some(it => it.leased === true || it.leased_at || it.lease_until || it.claimed_at || it.taken_at);
+      leased = pend.some(it => it.status === 'leased' || it.leased === true || it.leased_at || it.lease_until || it.claimed_at || it.taken_at);
       state = (leased || since < STALE_MS) ? 'answering' : 'stale';
     } else {
       const localWait = !!(r && r.pending && (r.pendingWho && r.pendingWho.length
@@ -1899,7 +1953,7 @@ function settleConfirm(ok){
 function pendingMidSet(){
   const set = new Set();
   (feedSnapshot.items || []).forEach(it => {
-    if (it && it.meeting_id && it.status === 'pending') set.add(it.meeting_id);
+    if (it && it.meeting_id && (it.status === 'pending' || it.status === 'leased')) set.add(it.meeting_id);
   });
   return set;
 }
@@ -2313,7 +2367,10 @@ async function api(path, opts){
     }
   }
   if (r.status === 401){ logout('세션이 만료됐습니다. 다시 로그인하세요.'); throw new Error('401'); }
-  if (!r.ok) throw new Error(String(r.status));
+  if (!r.ok){
+    let eb = null; try{ eb = await r.json(); }catch(e){}
+    const er = new Error(String(r.status)); er.status = r.status; er.body = eb; throw er;
+  }
   return r.json();
 }
 
@@ -2602,7 +2659,7 @@ function ingestMeeting(r, mid, list, initial){
   if (cut && !list.some(it => atOf(it) >= cut)) return 0;   /* 비우기 이전 항목은 다시 채우지 않는다 */
   const max = list[0].max_turns || list.length;
   /* 에이전트 호출 공지는 대표님 말씀이 아니다: 전문 말풍선을 숨기고 한 줄로만 남긴다 */
-  const isAnnounce = list.some(it => it.topic === '공지' || String(it.message || '').startsWith('[공지]'));
+  const isAnnounce = list.some(it => itemKind(it) === 'notice' || it.topic === '공지' || String(it.message || '').startsWith('[공지]'));
   if (isAnnounce){
     const ids = new Set(list.flatMap(it => ['u:' + it.id, 'm:' + it.id]));
     const before = r.msgs.length;
@@ -2650,7 +2707,7 @@ function ingestMeeting(r, mid, list, initial){
     }
   });
   const created = atOf(fresh[0] || list[0]);
-  const pendList = fresh.filter(it => it.status === 'pending' && bySource(it) !== null)
+  const pendList = fresh.filter(it => (it.status === 'pending' || it.status === 'leased') && bySource(it) !== null)
                    .sort((a, b) => (a.turn_index || 1) - (b.turn_index || 1));
   const pend = pendList[0];
   const latest = !r.lastMeetAt || created >= r.lastMeetAt;
@@ -2712,9 +2769,7 @@ function ingestFeed(items, initial){
     const hit = matchRoomPending(q);
     if (hit){ sentMap[mid] = hit.room; hit.bound = true; }
     /* 회의(2턴 이상)와 답글만 회의실로. 1:1 개별대화도 participants가 있어 구분 필요 */
-    else if ((first.max_turns || 1) > 1
-        || String(first.message || '').startsWith('[답글]')
-        || String(first.message || '').startsWith('[공지]')) sentMap[mid] = MAIN_ID;
+    else if (isMeetingItem(first)) sentMap[mid] = MAIN_ID;
     else sentMap[mid] = '__dm__';
   });
   const mids = [...groups.keys()].sort((a, b) =>
@@ -2726,9 +2781,7 @@ function ingestFeed(items, initial){
     if (!dest) return;
     /* 예전에 개별대화가 회의실로 잘못 분류돼 들어간 경우 바로잡고 말풍선 제거 */
     const firstIt = list[0];
-    const isDmItem = (firstIt.max_turns || 1) <= 1
-      && !String(firstIt.message || '').startsWith('[답글]')
-      && !String(firstIt.message || '').startsWith('[공지]');
+    const isDmItem = !isMeetingItem(firstIt);
     if (dest !== '__dm__' && isDmItem
         && !roomPending.some(p => p.bound && p.room === dest
             && userTextKey(stripHeader(firstIt.message || '')) === userTextKey(p.text))){
@@ -2762,7 +2815,7 @@ function ingestReplies(items){
   items.forEach(it => {
     if (!it || !it.id) return;
     const max = it.max_turns || 1;
-    if (max > 1 || String(it.message || '').startsWith('[답글]')){ if (it.acked !== true) acks.push(it.id); return; }   // 회의 발언은 피드에서 표시
+    if (isMeetingItem(it)){ if (it.acked !== true) acks.push(it.id); return; }   // 회의 발언은 피드에서 표시
     const agent = agentOf(it.source);
     const at = new Date(it.created_at || 0).getTime();
     let p = dmPending.find(x => !x.bound && x.agent === agent && (!at || at >= x.at - 120000));
@@ -2788,20 +2841,74 @@ function renderAll(){
   renderRoom();
   updateRoomMeta(r);
 }
+/* ================= v2 델타 폴링 ================= */
+let feedCursor = 0, replyCursor = 0;
+let feedItemMap = new Map();
+function mergeFeedSnapshot(items){
+  (items || []).forEach(it => { if (it && it.id) feedItemMap.set(it.id, it); });
+  if (feedItemMap.size > 400){
+    const arr = [...feedItemMap.values()].sort((a, b) => (a.seq || 0) - (b.seq || 0));
+    arr.slice(0, arr.length - 400).forEach(x => feedItemMap.delete(x.id));
+  }
+  feedSnapshot = {items: [...feedItemMap.values()], at: Date.now()};
+}
+function resetFeedSnapshot(){ feedItemMap = new Map(); feedSnapshot = {items: [], at: Date.now()}; }
+async function fetchFeedDelta(since){
+  let items = [], cursor = Number(since || 0), guard = 0;
+  for (;;){
+    const d = await api('/api/agent-chat/feed?since=' + cursor + '&limit=100');
+    const page = d.items || [];
+    items = items.concat(page);
+    const last = page[page.length - 1];
+    cursor = Math.max(cursor, Number(d.next_since || (last && last.seq) || cursor));
+    if (!d.has_more || guard++ >= 20) break;
+  }
+  return {items: items, cursor: cursor};
+}
+async function fetchRepliesDelta(since){
+  let items = [], cursor = Number(since || 0), guard = 0;
+  for (;;){
+    const d = await api('/api/muse-chat/replies?since=' + cursor + '&limit=200');
+    const page = d.items || [];
+    items = items.concat(page);
+    const last = page[page.length - 1];
+    cursor = Math.max(cursor, Number(d.next_since || (last && last.seq) || cursor));
+    if (!d.has_more || guard++ >= 20) break;
+  }
+  return {items: items, cursor: cursor};
+}
+function noteReplyTimes(items){
+  (items || []).forEach(it => {
+    if (!it || it.status !== 'done' || !it.source) return;
+    const t = new Date(it.replied_at || it.created_at || 0).getTime();
+    if (!t) return;
+    const sp = agentOf(it.source);
+    if (t > (lastReplyAt[sp] || 0)) lastReplyAt[sp] = t;
+  });
+}
+/* 답변 델타: 회의 항목은 피드 렌더 경로로, 1:1 항목은 기존 ingestReplies 로 */
+function ingestRepliesDelta(items, initial){
+  if (!Array.isArray(items) || !items.length) return;
+  const meet = [], dm = [];
+  items.forEach(it => { if (!it || !it.id) return; (isMeetingItem(it) ? meet : dm).push(it); });
+  mergeFeedSnapshot(items);
+  if (meet.length){
+    ingestFeed(meet, !!initial);
+    meet.forEach(it => { if (it.acked !== true) api('/api/muse-chat/ack', {method:'POST', body: JSON.stringify({id: it.id})}).catch(() => {}); });
+  }
+  if (dm.length) ingestReplies(dm);
+}
 async function pollFeed(initial){
-  if (!token()) return;
+  if (!token()) return false;
   try{
-    const d = await api('/api/agent-chat/feed');
-    const items = d.items || [];
-    feedSnapshot = {items, at: Date.now()};
-    items.forEach(it => {
-      if (!it || it.status !== 'done' || !it.source) return;
-      const t = new Date(it.replied_at || it.created_at || 0).getTime();
-      if (!t) return;
-      const sp = agentOf(it.source);
-      if (t > (lastReplyAt[sp] || 0)) lastReplyAt[sp] = t;
-    });
-    ingestFeed(items, initial);
+    if (initial){ resetFeedSnapshot(); feedCursor = 0; }
+    const f = await fetchFeedDelta(initial ? 0 : feedCursor);
+    feedCursor = Math.max(feedCursor, f.cursor);
+    const items = f.items;
+    mergeFeedSnapshot(items);
+    noteReplyTimes(items);
+    if (items.length) ingestFeed(items, initial);
+    else if (initial) ingestFeed([], true);
     setLive('on');
     renderAgentStatus();
     return true;
@@ -2811,10 +2918,11 @@ async function pollFeed(initial){
   }
 }
 async function pollReplies(){
-  if (!token()) return;
+  if (!token()) return false;
   try{
-    const d = await api('/api/muse-chat/replies');
-    ingestReplies(d.items || []);
+    const r = await fetchRepliesDelta(replyCursor);
+    replyCursor = Math.max(replyCursor, r.cursor);
+    if (r.items.length){ noteReplyTimes(r.items); ingestRepliesDelta(r.items, false); }
     setLive('on');
     return true;
   }catch(e){
@@ -2822,15 +2930,17 @@ async function pollReplies(){
     return false;
   }
 }
-let feedTimer = null, replyTimer = null, shown = true, lastPullAt = 0;
+let feedTimer = null, replyTimer = null, partTimer = null, roomsTimer = null, shown = true, lastPullAt = 0;
 function startPolling(){
   stopPolling();
-  feedTimer = setInterval(() => { if (shown){ pollFeed(false); refreshParticipants(); if (Date.now() - lastPullAt > 15000){ lastPullAt = Date.now(); syncRoomsFromServer().catch(() => {}); } } }, 3000);
-  replyTimer = setInterval(() => { if (shown) pollReplies(); }, 3000);
+  /* v2 릴레이: 델타 피드 5초 · 참가자 60초 · 방 동기화 30초 (탭이 보일 때만) */
+  feedTimer = setInterval(() => { if (shown){ pollFeed(false); pollReplies(); } }, 5000);
+  partTimer = setInterval(() => { if (shown) refreshParticipants(); }, 60000);
+  roomsTimer = setInterval(() => { if (shown) syncRoomsFromServer().catch(() => {}); }, 30000);
 }
 function stopPolling(){
-  if (feedTimer){ clearInterval(feedTimer); feedTimer = null; }
-  if (replyTimer){ clearInterval(replyTimer); replyTimer = null; }
+  [feedTimer, replyTimer, partTimer, roomsTimer].forEach(t => { if (t) clearInterval(t); });
+  feedTimer = replyTimer = partTimer = roomsTimer = null;
 }
 document.addEventListener('visibilitychange', () => {
   shown = document.visibilityState === 'visible';
@@ -3155,18 +3265,17 @@ async function boot(){
   setLive('busy');
   await refreshParticipants();
   try{
-    const [f, rep] = await Promise.all([api('/api/agent-chat/feed'), api('/api/muse-chat/replies')]);
-    feedSnapshot = {items: f.items || [], at: Date.now()};
-    (f.items || []).forEach(it => {
-      if (!it || it.status !== 'done' || !it.source) return;
-      const t = new Date(it.replied_at || it.created_at || 0).getTime();
-      if (!t) return;
-      const sp = agentOf(it.source);
-      if (t > (lastReplyAt[sp] || 0)) lastReplyAt[sp] = t;
-    });
+    resetFeedSnapshot(); feedCursor = 0; replyCursor = 0;
+    const f = await fetchFeedDelta(0);
+    feedCursor = f.cursor;
+    mergeFeedSnapshot(f.items);
+    noteReplyTimes(f.items);
     suppressUnread = true;
-    ingestFeed(f.items || [], firstHydrate);
-    ingestReplies(rep.items || []);
+    ingestFeed(f.items, firstHydrate);
+    const rep = await fetchRepliesDelta(0);
+    replyCursor = rep.cursor;
+    noteReplyTimes(rep.items);
+    ingestRepliesDelta(rep.items, firstHydrate);
     suppressUnread = false;
     setLive('on');
   }catch(e){
@@ -3178,6 +3287,8 @@ async function boot(){
     }
   }
   if (!token()) return;
+  /* v1 세션을 v2 24시간 세션으로 조용히 승격(실패하면 기존 토큰 유지) */
+  api('/api/auth/refresh', {method:'POST'}).then(d => { if (d && d.token) localStorage.setItem('sessionToken', d.token); }).catch(() => {});
   mountRoom(cur);
   booted = true;
   refreshPushBtn();
@@ -3245,7 +3356,7 @@ function pushApiReady(){
 }
 async function ensurePushSubscription(){
   if (!token()) return null;
-  const reg = await navigator.serviceWorker.register('sw.js?v=2307');
+  const reg = await navigator.serviceWorker.register('sw.js?v=2308');
   await navigator.serviceWorker.ready;
   let sub = await reg.pushManager.getSubscription();
   const d = await api('/api/push/vapid-public-key');
@@ -3341,7 +3452,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('focus', clearBadge);
 
 /* 최신 배포 버전 배지 — GitHub main 최신 커밋(vNNNN · sha)을 읽어 상단에 항상 표시한다 */
-const APP_VERSION_FALLBACK = 'v2271';
+const APP_VERSION_FALLBACK = 'v2272';
 function setVersionBadge(label, when){
   document.querySelectorAll('.verpill').forEach(el => {
     el.textContent = label;
