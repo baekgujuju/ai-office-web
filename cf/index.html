@@ -46,7 +46,7 @@
         <ul class="rups" id="listPinned"></ul>
       </div>
       <div class="sgroup" id="groupNormal">
-        <div class="glab">전체 안건 <button type="button" id="selModeBtn" style="float:right;font-size:12px">선택</button></div><div id="selBar" class="hidden" style="padding:6px 0"><button type="button" id="selDel">선택삭제</button> <button type="button" id="selSum">선택요약</button></div>
+        <div class="glab">전체 안건</div>
         <ul class="rups" id="listNormal"></ul>
       </div>
     </div>
@@ -74,7 +74,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <button class="cname" id="cbarExpand" aria-expanded="false" aria-label="상단 메뉴 펼치기">
-        <b id="cbarName">전체 회의실</b><span style="font-size:10px;opacity:.5">v2266</span><span id="cbarMeta">· 0/6회</span>
+        <b id="cbarName">전체 회의실</b><span style="font-size:10px;opacity:.5">v2247</span><span id="cbarMeta">· 0/6회</span>
       </button>
       <button class="icon-btn cchev" id="cbarChev" aria-label="상단 메뉴 펼치기">
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 9 5.5 5.5L16.5 9"/></svg>
@@ -199,7 +199,7 @@
           <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 18V5"/><path d="m5.5 10.5 5.5-5.5 5.5 5.5"/></svg>
         </button>
       </div>
-      <input class="filein" type="file" id="fileRoom" multiple aria-label="사진·파일 선택">
+      <input class="filein" type="file" id="fileRoom" multiple accept="image/*,.pdf,.txt,.md,.csv,.xlsx,.docx" aria-label="사진·파일 선택">
       <div class="hintline" id="hintRoom">말을 걸면 전원이 동시에 받아 준비 끝난 순서대로 답합니다</div>
     </footer>
   </section>
@@ -224,7 +224,7 @@
           <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 18V5"/><path d="m5.5 10.5 5.5-5.5 5.5 5.5"/></svg>
         </button>
       </div>
-      <input class="filein" type="file" id="fileDm" multiple aria-label="사진·파일 선택">
+      <input class="filein" type="file" id="fileDm" multiple accept="image/*,.pdf,.txt,.md,.csv,.xlsx,.docx" aria-label="사진·파일 선택">
       <div class="hintline" id="hintDm">1:1 대화는 회의 발언권에 포함되지 않습니다</div>
     </footer>
   </section>
@@ -324,7 +324,7 @@ function roomData(r){
     spoken: r.spoken, counts: r.counts, ended: !!r.ended, lastMeetAt: r.lastMeetAt,
     upd: r.upd || 0,
     participants: Array.isArray(r.participants) ? r.participants : null,
-    queuedText: r.queuedText || null, notice: r.notice || null, clearedAt: r.clearedAt || 0,
+    queuedText: r.queuedText || null, notice: r.notice || null,
     offReasons: r.offReasons || null, ctxWarned: !!r.ctxWarned,
     msgs: r.msgs.slice(-MAX_MSGS), dmMsgs: dm};
 }
@@ -437,13 +437,8 @@ function msgKey(m){
   if (!m) return '';
   return m.id ? String(m.id) : (m.k + '|' + (m.text || '') + '|' + (m.t || ''));
 }
-function isAnnounceText(t){
-  /* 에이전트 호출 공지 전문은 대표님 화면에 말풍선으로 남기지 않는다 */
-  return /participants 지정 시 상대 차례|^\[서버 이전\]|^\[에이전트 공지\]|^(옹|둘째|피클)[,님][^\n]*대표님 지시로/.test(String(t || ''));
-}
 function mergeMsgList(base, extra){
-  const out = (base || []).filter(m => !isAnnounceText(m && m.text));
-  extra = (extra || []).filter(m => !isAnnounceText(m && m.text));
+  const out = (base || []).slice();
   const seen = new Set(out.map(msgKey));
   (extra || []).forEach(m => {
     const k = msgKey(m);
@@ -471,22 +466,8 @@ function mergeRoomsData(remote){
       return;
     }
     const remoteNewer = Number(rr.upd || 0) > Number(local.upd || 0);
-    if (Array.isArray(rr.participants)){
-      const union = [...new Set([...(local.participants || []), ...rr.participants])];
-      if (JSON.stringify(union) !== JSON.stringify(local.participants || [])){ local.participants = union; }
-    }
     const beforeSig = JSON.stringify(local.msgs);
-    const rClear = Number(rr.clearedAt || 0), lClear = Number(local.clearedAt || 0);
-    if (rClear > lClear){
-      /* 다른 기기에서 비운 방: 옛 말풍선을 합집합으로 되살리지 않는다 */
-      local.msgs = (rr.msgs || []).slice();
-      local.clearedAt = rClear;
-    }else if (lClear > rClear){
-      /* 이 기기에서 비운 뒤의 서버 옛본은 무시한다 */
-      local.msgs = local.msgs.slice();
-    }else{
-      local.msgs = mergeMsgList(local.msgs, rr.msgs);
-    }
+    local.msgs = mergeMsgList(local.msgs, rr.msgs);
     const dm = {};
     new Set([...Object.keys(local.dmMsgs || {}), ...Object.keys(rr.dmMsgs || {})]).forEach(k => {
       dm[k] = mergeMsgList((local.dmMsgs || {})[k], (rr.dmMsgs || {})[k]);
@@ -509,7 +490,7 @@ function mergeRoomsData(remote){
     }
     if (dirty) changed++;
   });
-  changed += canonicalize();
+  canonicalize();
   return changed;
 }
 
@@ -530,7 +511,6 @@ function applyRoomsData(data){
     });
     if (!roomOf(MAIN_ID)) rooms.unshift(Object.assign(newRoomObj('전체 회의실', MAIN_ID), {pinned: true}));
     cur = data.cur && roomOf(data.cur) ? data.cur : rooms[0].id;
-    canonicalize();
   }else{
     const main = newRoomObj('전체 회의실', MAIN_ID);
     main.pinned = true;
@@ -542,8 +522,8 @@ function applyRoomsData(data){
 function loadState(){
   let data = null;
   try{ data = JSON.parse(localStorage.getItem(LS_ROOMS) || 'null'); }catch(e){ data = null; }
-  try{ sentMap = JSON.parse(localStorage.getItem(LS_SENT) || '{}') || {}; }catch(e){ sentMap = {}; }
   const had = applyRoomsData(data);
+  try{ sentMap = JSON.parse(localStorage.getItem(LS_SENT) || '{}') || {}; }catch(e){ sentMap = {}; }
   return had;
 }
 
@@ -844,10 +824,8 @@ function editPanel(r){
   box.appendChild(row1); box.appendChild(row2);
   return box;
 }
-let selMode=false; const selRooms=new Set();
 function roomItem(r){
   const li = mk('li', 'ritem' + (r.id === cur ? ' on' : ''));
-  if (selMode && r.id !== MAIN_ID){ const cb=document.createElement('input'); cb.type='checkbox'; cb.checked=selRooms.has(r.id); cb.onchange=()=>{cb.checked?selRooms.add(r.id):selRooms.delete(r.id);}; li.appendChild(cb); }
   li.dataset.id = r.id;
   const row = mk('div', 'riprow');
   const open = mk('button', 'ropen');
@@ -869,50 +847,13 @@ function roomItem(r){
   if (editId === r.id) li.appendChild(editPanel(r));
   return li;
 }
-
-document.addEventListener('click', e=>{
-  if(e.target.id==='selModeBtn'){ selMode=!selMode; document.getElementById('selBar').classList.toggle('hidden',!selMode); renderSidebar(); }
-  if(e.target.id==='selDel'){ if(!selRooms.size) return; if(!confirm(selRooms.size+'개 방을 삭제할까요?')) return; rooms=rooms.filter(r=>!selRooms.has(r.id)); selRooms.clear(); if(!roomOf(cur)) cur=MAIN_ID; renderSidebar(); saveState(); mountRoom(cur); }
-  if(e.target.id==='selSum'){ const md=[...selRooms].map(id=>roomOf(id)).filter(Boolean).map(roomSummaryMd).join('\n\n---\n\n'); if(!md) return; const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([md],{type:'text/markdown'})); a.download='회의실-선택요약.md'; a.click(); }
-});
 function renderSidebar(){
-  if (canonicalize()) saveState();
   listPinned.innerHTML = ''; listNormal.innerHTML = '';
   orderedRooms().forEach(r => (r.pinned ? listPinned : listNormal).appendChild(roomItem(r)));
   groupPinned.classList.toggle('hidden', !rooms.some(r => r.pinned));
   roomCount.textContent = rooms.length;
 }
-/* 같은 이름 방은 하나로 합친다. 로컬 저장본·서버 동기화본 어느 쪽에서
-   들어와도 목록을 그리기 전에 항상 거치게 해 중복이 다시 보이지 않게 한다.
-   합쳐서 사라진 방 수를 돌려준다. */
-function canonicalize(){
-  const byName=new Map();
-  let removed=0;
-  rooms.forEach(r=>{
-    if(r.id===MAIN_ID){ byName.set(r.id,r); return; }
-    const key=String(r.name||'').trim().replace(/\s+/g,' ');
-    const ex=byName.get(key);
-    if(!ex){ byName.set(key,r); return; }
-    removed++;
-    ex.msgs=mergeMsgList(ex.msgs,r.msgs);
-    const dm={};
-    new Set([...Object.keys(ex.dmMsgs||{}),...Object.keys(r.dmMsgs||{})]).forEach(k=>{
-      dm[k]=mergeMsgList((ex.dmMsgs||{})[k],(r.dmMsgs||{})[k]);
-    });
-    ex.dmMsgs=dm;
-    ex.participants=[...new Set([...(ex.participants||[]),...(r.participants||[])])];
-    ex.pinned=!!(ex.pinned||r.pinned);
-    ex.upd=Math.max(ex.upd||0,r.upd||0);
-    if(cur===r.id) cur=ex.id;
-    Object.keys(sentMap).forEach(mid=>{ if(sentMap[mid]===r.id) sentMap[mid]=ex.id; });
-    if(typeof selRooms!=='undefined' && selRooms.has(r.id)){ selRooms.delete(r.id); selRooms.add(ex.id); }
-  });
-  if(removed){
-    const keep=new Set(byName.values());
-    rooms.splice(0, rooms.length, ...orderedRooms().filter(r=>keep.has(r)));
-  }
-  return removed;
-}
+function canonicalize(){ rooms.splice(0, rooms.length, ...orderedRooms()); }
 function saveName(r, value){
   let v = String(value == null ? '' : value).trim();
   if (v){
@@ -977,7 +918,7 @@ sList.addEventListener('click', e => {
   if (a === 'delete'){
     if (r.id === MAIN_ID){
       if (!confirm('전체 회의실 대화를 모두 비울까요? 방은 남고 대화 내용만 지워집니다.')) return;
-      r.msgs = []; r.spoken = 0; r.counts = {}; r.ended = false; r.clearedAt = Date.now();
+      r.msgs = []; r.spoken = 0; r.counts = {}; r.ended = false;
       r.pending = false; r.ctxWarned = false; r.upd = Date.now();
       editId = null; editDraft = null;
       mountRoom(MAIN_ID); renderSidebar(); saveState();
@@ -1134,24 +1075,17 @@ chatRoom.addEventListener('scroll', () => {
   }
   const y = chatRoom.scrollTop;
   const compact = topbar.classList.contains('compact');
-  /* 스크롤로는 펼치지 않음: 한번 작아지면 메뉴펼침·필수공지 클릭 때만 펼침 */
-  if (y > 40 && y >= lastY && !compact){ setCompact(true); }
+  if (y <= 10){ if (compact) setCompact(false); }
+  else if (y < lastY - 40){ if (compact) setCompact(false); }
+  else if (y > 40 && y >= lastY && !compact){ setCompact(true); }
   lastY = y;
 });
+chatRoom.addEventListener('wheel', e => {
+  if (e.deltaY < 0 && topbar.classList.contains('compact') && !progScroll && !layoutLock) setCompact(false);
+}, {passive: true});
 cbarExpand.addEventListener('click', () => { setCompact(false); lastY = chatRoom.scrollTop; });
 cbarChev.addEventListener('click', () => { setCompact(false); lastY = chatRoom.scrollTop; });
-$('noticeBar').addEventListener('click', e => {
-  if (e.target.id === 'noticeEdit') return;
-  setCompact(false); lastY = chatRoom.scrollTop;
-});
 cbarMenu.addEventListener('click', openDrawer);
-/* 대화창 클릭 시 상단 메뉴 바로 소형화 (버튼·링크·입력 요소 클릭은 방해하지 않음) */
-function compactOnChatClick(e){
-  if (e.target.closest('button, a, input, textarea, select, label, [role="button"]')) return;
-  if (!topbar.classList.contains('compact')) setCompact(true);
-}
-chatRoom.addEventListener('click', compactOnChatClick);
-chatDm.addEventListener('click', compactOnChatClick);
 
 /* ================= 탭 ================= */
 const tabRoom = $('tabRoom'), tabDm = $('tabDm');
@@ -1169,6 +1103,7 @@ function showTab(which){
   panelRoom.classList.toggle('hidden', !room);
   panelDm.classList.toggle('hidden', room);
   layoutLock = false; lastY = 0;
+  setCompact(false);
   requestAnimationFrame(() => {
     if (room){ scrollRoom(false); }
     else {
@@ -1220,7 +1155,6 @@ function mountRoom(id){
   if (!next) return;
   saveScroll();
   cur = id;
-  next.msgs = next.msgs.filter(m => !isAnnounceText(m && m.text));
   while (chatRoom.firstChild) chatRoom.removeChild(chatRoom.firstChild);
   chatRoom.appendChild(dayNode(dayText(next)));
   if (!next.msgs.length) chatRoom.appendChild(emptyNode(next));
@@ -1232,6 +1166,7 @@ function mountRoom(id){
   customOpen = false;
   customRow.classList.add('hidden');
   layoutLock = false; lastY = 0;
+  setCompact(false);
 
   renderDmThreads(next);
   renderParticipants();
@@ -1583,10 +1518,10 @@ async function uploadAttachments(atts){
         b64 = dataUrl.split(',')[1] || '';
         mime = 'image/jpeg';
       }else if (a.file){
-        if (a.file.size > 10000000){ a.uploadError = '10MB 초과'; continue; }
+        if (a.file.size > 2000000) continue;   // 2MB 초과 파일은 이름만 전달
         b64 = await fileToB64(a.file);
       }else continue;
-      if (!b64 || b64.length > 14000000){ a.uploadError = '파일이 너무 큼'; continue; }
+      if (!b64 || b64.length > 2700000) continue;   // 서버 data_b64 상한(2.8M) 안쪽
       const d = await api('/api/attachments', {method: 'POST', body: JSON.stringify({
         name: String(a.name || '첨부').slice(0, 200), mime: String(mime).slice(0, 100), data_b64: b64})});
       const info = attInfo(d);
@@ -1596,7 +1531,7 @@ async function uploadAttachments(atts){
         a.srvUrl = info.url;
         done++;
       }
-    }catch(e){ a.uploadError = e.message || '업로드 실패'; }
+    }catch(e){ /* 업로드 실패 시 이름·용량만 전달 */ }
   }
   return (atts || []).filter(a => a.uploadId).map(a => a.uploadId);
 }
@@ -1963,37 +1898,15 @@ function matchRoomPending(q){
 function ingestMeeting(r, mid, list, initial){
   if (ignoredMeetings.has(mid)) return 0;
   const max = list[0].max_turns || list.length;
-  /* 에이전트 호출 공지는 대표님 말씀이 아니다: 전문 말풍선을 숨기고 한 줄로만 남긴다 */
-  const isAnnounce = list.some(it => it.topic === '공지' || String(it.message || '').startsWith('[공지]'));
-  if (isAnnounce){
-    const ids = new Set(list.flatMap(it => ['u:' + it.id, 'm:' + it.id]));
-    const before = r.msgs.length;
-    r.msgs = r.msgs.filter(m => !ids.has(m.id));
-    let added = 0;
-    if (list.some(it => it.reply) && !r.msgs.some(m => m.id === 'notice:' + mid)){
-      const head = String((list.find(it => it.reply) || {}).reply || '에이전트 호출').split('\n')[0].slice(0, 40);
-      if (pushMsg(r, {id: 'notice:' + mid, k: 'sys', text: '에이전트 호출 공지 · ' + head})) added++;
-    }
-    saveState();
-    /* 배열에서 지운 말풍선은 화면 DOM에도 남아 있어 다시 그린다 */
-    if (before !== r.msgs.length && ready && r.id === cur) mountRoom(cur);
-    return added + (before !== r.msgs.length ? 1 : 0);
-  }
   let added = 0;
   list.forEach(it => {
     if (bySource(it) === null) return;
     const sp = agentOf(it.source);
-    if (it.turn_index === 1 && it.origin !== 'agent'){
+    if (it.turn_index === 1){
       const q = stripHeader(it.message || '');
       if (q && !r.msgs.some(m => m.k === 'me' && userTextKey(m.text) === userTextKey(q))){
         if (pushMsg(r, {id: 'u:' + it.id, k: 'me', text: q, t: hmOf(it.created_at),
           atts: attsFromFeed(it.attachments)})) added++;
-      }
-    }
-    if (it.turn_index === 1 && it.origin === 'agent'){
-      const q = stripHeader(it.message || '').replace(/\n\n\[안내\][\s\S]*$/, '');
-      if (q && !r.msgs.some(m => m.id === 'a:' + it.id)){
-        if (pushMsg(r, {id: 'a:' + it.id, k: it.creator || 'muse', text: q, t: hmOf(it.created_at)})) added++;
       }
     }
     if (it.status === 'done' && it.reply && !r.msgs.some(m => m.id === 'm:' + it.id)){
@@ -2099,7 +2012,6 @@ function ingestFeed(items, initial){
     if (dest === '__dm__'){ ingestDmFeed(list); return; }
     const r = roomOf(dest);
     if (!r) return;
-    if (r.clearedAt && new Date(list[0].created_at || 0).getTime() < r.clearedAt) return;
     const added = ingestMeeting(r, mid, list, !!initial);
     if (added && ready && r.id === cur){
       renderRoom();
@@ -2169,7 +2081,7 @@ async function pollReplies(){
 let feedTimer = null, replyTimer = null, shown = true, lastPullAt = 0;
 function startPolling(){
   stopPolling();
-  feedTimer = setInterval(() => { if (shown){ pollFeed(false); refreshParticipants(); if (Date.now() - lastPullAt > 15000){ lastPullAt = Date.now(); syncRoomsFromServer().catch(() => {}); } } }, 3000);
+  feedTimer = setInterval(() => { if (shown){ pollFeed(false); refreshParticipants(); } }, 3000);
   replyTimer = setInterval(() => { if (shown) pollReplies(); }, 3000);
 }
 function stopPolling(){
@@ -2290,8 +2202,6 @@ async function doSendRoom(){
     setReplyTarget(null);
   }
   const uploadIds = await uploadAttachments(atts);
-  atts.filter(a => a.uploadError).forEach(a =>
-    pushMsg(r, {id: uid('l:'), k: 'sys', text: '첨부 업로드 실패: ' + a.name + ' (' + a.uploadError + ')', warn: true}));
   shown.forEach((s, i) => {
     const src = atts[i];
     if (src && src.uploadId){
@@ -2533,6 +2443,8 @@ if (window.visualViewport){
   window.visualViewport.addEventListener('scroll', fitViewport);
 }
 document.addEventListener('focusin', () => setTimeout(fitViewport, 60));
+document.addEventListener('focusout', () => { setTimeout(fitViewport, 60); setTimeout(fitViewport, 350); });
+document.addEventListener('click', e => { if (!e.target.closest('input,textarea')) setTimeout(fitViewport, 60); });
 window.addEventListener('resize', fitViewport);
 window.addEventListener('orientationchange', () => setTimeout(fitViewport, 120));
 fitViewport();
