@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#f2f3f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0b0e" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="ui.css?v=2339">
+<link rel="stylesheet" href="ui.css?v=2340">
 <script src="config.js?v=4"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -42,17 +42,28 @@
     </div>
     <div class="slist" id="sList">
       <div class="sgroup hidden" id="groupPinned">
-        <div class="glab">📌 고정</div>
+        <div class="glab"><span>📌 고정</span></div>
         <ul class="rups" id="listPinned"></ul>
       </div>
       <div class="sgroup" id="groupNormal">
-        <div class="glab">전체 안건 <button type="button" id="selModeBtn" style="float:right;font-size:12px">선택</button></div><div id="selBar" class="hidden" style="padding:6px 0"><button type="button" id="selDel">선택삭제</button> <button type="button" id="selSum">선택요약</button></div>
+        <div class="glab glab-row">
+          <span>전체 안건</span>
+          <button type="button" id="selModeBtn" class="selmodebtn" aria-pressed="false">선택</button>
+        </div>
+        <div id="selBar" class="selbar hidden">
+          <span class="selcount" id="selCount">0개 선택</span>
+          <div class="selacts">
+            <button type="button" id="selSum" class="selbtn">선택요약</button>
+            <button type="button" id="selDel" class="selbtn danger">선택삭제</button>
+          </div>
+        </div>
         <ul class="rups" id="listNormal"></ul>
       </div>
     </div>
     <div class="sfoot">
       <a class="sfootbtn" id="sharedFolderBtn" href="https://drive.google.com/drive/mobile/folders/1zwdtgEoAf2nNKMk-gNrzKP-VSVekC32J" target="_blank" rel="noopener"><span class="sfootico">📁</span><span class="sfootlab">AI 에이전트 공유업무폴더</span><span class="sfootchev">›</span></a>
       <button class="sfootbtn" id="pushBtn" type="button"><span class="sfootico">🔔</span><span class="sfootlab" id="pushLab">새 발언 알림 켜기</span><span class="sfootchev">›</span></button>
+      <button class="sfootbtn hidden" id="pushTestBtn" type="button"><span class="sfootico">🔔</span><span class="sfootlab">테스트 알림 보내기</span><span class="sfootchev">›</span></button>
       <button class="sfootbtn primary" id="newRoomBtn" aria-expanded="false"><span class="sfootico">＋</span><span class="sfootlab">새 안건</span><span class="sfootchev">›</span></button>
       <div class="newrow hidden" id="newRow">
         <p class="invlab">누구랑 회의할까요?</p>
@@ -74,7 +85,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <button class="cname" id="cbarExpand" aria-expanded="false" aria-label="상단 메뉴 펼치기">
-        <b id="cbarName">전체 회의실</b><span class="verpill" id="cbarVer" title="최신 배포 버전">v2268</span><span id="cbarMeta">· 0/6회</span>
+        <b id="cbarName">전체 회의실</b><span class="verpill" id="cbarVer" title="최신 배포 버전">v2269</span><span id="cbarMeta">· 무제한</span>
       </button>
       <button class="icon-btn cchev" id="cbarChev" aria-label="상단 메뉴 펼치기">
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 9 5.5 5.5L16.5 9"/></svg>
@@ -85,7 +96,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <div class="brandwrap">
-        <div class="brand"><span class="dot" id="liveDot"></span>AI 회의실<span class="demo-tag" id="liveTag">연결 중</span><span class="verpill" id="verPill" title="최신 배포 버전">v2268</span></div>
+        <div class="brand"><span class="dot" id="liveDot"></span>AI 회의실<span class="demo-tag" id="liveTag">연결 중</span><span class="verpill" id="verPill" title="최신 배포 버전">v2269</span></div>
         <div class="rnow"><span class="rnow-lab">안건</span><b id="roomNow">전체 회의실</b><span class="rpin hidden" id="roomNowPin" aria-hidden="true">📌</span></div>
       </div>
       <button class="icon-btn" id="themeBtn" aria-label="테마 바꾸기" title="테마: 자동">
@@ -111,29 +122,52 @@
       </button>
     </div>
 
+    <div class="pushbar hidden" id="pushBar" role="status" aria-live="polite"></div>
+
     <div class="panel" id="panelRoom">
       <div class="statuscard">
         <div class="srow">
           <span class="chip wait" id="stateChip"><i class="s"></i><span id="stateText">옹 발언 차례</span></span>
-          <div class="seg" id="turnSeg" role="group" aria-label="에이전트 발언권 기준 횟수">
-            <button type="button" data-turn="3" aria-pressed="false">3회</button>
-            <button type="button" data-turn="6" class="on" aria-pressed="true">6회</button>
-            <button type="button" data-turn="10" aria-pressed="false">10회</button>
-            <button type="button" data-turn="custom" aria-pressed="false" aria-label="발언권 직접 입력" title="발언권 직접 입력">직접</button>
+          <button class="pushpill hidden" id="pushTestPill" type="button" title="알림·홈 화면 배지 테스트">🔔 테스트 알림</button>
+          <button class="turncfgbtn" id="turnCfgBtn" type="button" aria-expanded="false" aria-controls="turnCfg" title="발언권 설정">
+            <span class="tcb-ico" id="turnCfgIco" aria-hidden="true">∞</span>
+            <span class="tcb-txt" id="turnCfgLabel">무제한</span>
+            <svg class="tcb-chev" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 9 5.5 5.5L16.5 9"/></svg>
+          </button>
+        </div>
+        <div class="agentstat" id="agentStatus" role="list" aria-label="AI 실시간 상태"></div>
+        <div class="turncfg" id="turnCfg" aria-hidden="true">
+          <div class="turncfg-in">
+            <div class="tc-row">
+              <label class="tc-switch" for="turnUnlimited">
+                <span class="tc-sw-txt"><b>발언권 무제한</b><i>끄면 AI 자동 토론 턴 수를 제한합니다</i></span>
+                <input type="checkbox" id="turnUnlimited" role="switch" checked>
+                <span class="tc-track" aria-hidden="true"><span class="tc-knob"></span></span>
+              </label>
+            </div>
+            <div class="tc-row tc-limit hidden" id="tcLimit">
+              <span class="tc-lab">1인 발언권</span>
+              <div class="seg" id="turnSeg" role="group" aria-label="에이전트 발언권 기준 횟수">
+                <button type="button" data-turn="3" aria-pressed="false">3회</button>
+                <button type="button" data-turn="6" class="on" aria-pressed="true">6회</button>
+                <button type="button" data-turn="10" aria-pressed="false">10회</button>
+                <button type="button" data-turn="custom" aria-pressed="false" aria-label="발언권 직접 입력" title="발언권 직접 입력">직접</button>
+              </div>
+            </div>
+            <div class="customrow hidden" id="customRow">
+              <label class="clab" for="turnInput">발언권 직접 입력</label>
+              <div class="customfield">
+                <input class="turnin" id="turnInput" type="number" inputmode="numeric" min="1" max="99" step="1" value="6" aria-label="발언권 횟수 (1~99)">
+                <span class="turnunit">회</span>
+                <button type="button" class="applybtn" id="turnApply">적용</button>
+              </div>
+            </div>
           </div>
         </div>
         <div class="progressrow">
-          <span class="pnum" id="pText">발언 0<span class="of"> / 6회</span></span>
-          <span class="pleft" id="pLeft">잔여 6회</span>
+          <span class="pnum" id="pText">발언 0<span class="of"> · 무제한</span></span>
+          <span class="pleft" id="pLeft">제한 없음</span>
           <button class="endbtn" id="endMeet" type="button">회의 종료</button>
-        </div>
-        <div class="customrow hidden" id="customRow">
-          <label class="clab" for="turnInput">발언권 직접 입력</label>
-          <div class="customfield">
-            <input class="turnin" id="turnInput" type="number" inputmode="numeric" min="1" max="99" step="1" value="6" aria-label="발언권 횟수 (1~99)">
-            <span class="turnunit">회</span>
-            <button type="button" class="applybtn" id="turnApply">적용</button>
-          </div>
         </div>
         <div class="partrow">
           <span class="plab">참가자</span>
@@ -176,6 +210,12 @@
 
   <!-- ================= 1번 탭 · 전체 회의실 ================= -->
   <section class="view" id="viewRoom" role="tabpanel" aria-labelledby="tabRoom">
+    <div class="conclbar hidden" id="conclBar" role="region" aria-label="이 방의 고정 결론">
+      <span class="concl-tag"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 11.5 4 4 8-8.5"/></svg>결론</span>
+      <span class="concl-text" id="conclText"></span>
+      <button class="concl-btn apply" id="conclApply" type="button" title="이 결론을 실행 지시 메시지로 보냅니다">바로 적용</button>
+      <button class="concl-btn" id="conclClear" type="button">해제</button>
+    </div>
     <div class="noticebar" id="noticeBar">
       <span class="noticelab">📌 필수공지</span>
       <span class="noticetext folded" id="noticeText"></span><button class="noticeedit" id="noticeToggle" type="button">펼치기</button>
@@ -231,6 +271,8 @@
   </div>
 </div>
 
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
 <script>
 (function(){
 "use strict";
@@ -246,6 +288,8 @@ const LS_THEME = 'aiOffice.theme';
 const MAX_MSGS = 120;
 const TURN_MIN = 1, TURN_MAX = 99, SERVER_TURNS_MAX = 99;
 const END_RE = /^(회의\s*종료|회의종료|종료)$/;
+const STALE_MS = 90 * 1000;          // 이 시간 넘게 답이 없으면 '지연/무응답'
+const PENDING_TTL = 30 * 60 * 1000;  // 이보다 오래된 pending 항목은 상태 칩에서 무시
 const AG = {
   muse:   {name:'메타 뮤즈', short:'옹',   img:'ong.png?v=20261213',    cls:'muse',   target:'agent-room', role:'검증 담당'},
   pickle: {name:'피클 AI',   short:'피클', img:'pickle.png?v=20261213', cls:'pickle', target:'pickle',     role:'시안 담당'}
@@ -304,15 +348,21 @@ let roomStick = true, dmStick = true;
 let lastY = 0, layoutLock = false, progScroll = false, progTimer = null;
 let saveT = null;
 let firstHydrate = false;
+let feedSnapshot = {items: [], at: 0};   // 마지막 피드 전체(AI 상태 칩 판정용)
+let lastReplyAt = {};                    // agentId → 마지막 답변 시각(ms)
+let suppressUnread = false;              // 과거 이력 병합 중에는 미확인 배지를 올리지 않는다
+let lastAgentSig = '';
 
 function newRoomObj(name, id){
   return {id: id || uid('r'), name: name || '새 안건', pinned: false,
-    turns: 6, custom: false, spoken: 0, counts: {muse: 0, pickle: 0},
+    turns: 6, unlimited: true, custom: false, spoken: 0, counts: {muse: 0, pickle: 0},
     ended: false, pending: false, pendingSince: 0, nextOnServer: null, meetId: null,
     participants: null, upd: Date.now(),
     lastMeetAt: 0, msgs: [], dmMsgs: {muse: [], pickle: []},
-    unseen: 0, scrollTop: 0, typingEl: null, typingWho: null};
+    conclusion: null,
+    unseen: 0, unread: 0, scrollTop: 0, typingEl: null, typingWho: null};
 }
+const isUnlimited = r => !r || r.unlimited !== false;
 function roomOf(id){ return rooms.find(r => r.id === id); }
 function act(){ return roomOf(cur); }
 function mainRoom(){ return roomOf(MAIN_ID) || rooms[0]; }
@@ -320,12 +370,14 @@ function mainRoom(){ return roomOf(MAIN_ID) || rooms[0]; }
 function roomData(r){
   const dm = {};
   Object.keys(r.dmMsgs || {}).forEach(k => { dm[k] = (r.dmMsgs[k] || []).slice(-MAX_MSGS); });
-  return {id: r.id, name: r.name, pinned: !!r.pinned, turns: r.turns, custom: !!r.custom,
+  return {id: r.id, name: r.name, pinned: !!r.pinned, turns: r.turns, unlimited: r.unlimited !== false,
+    custom: !!r.custom,
     spoken: r.spoken, counts: r.counts, ended: !!r.ended, lastMeetAt: r.lastMeetAt,
     upd: r.upd || 0,
     participants: Array.isArray(r.participants) ? r.participants : null,
     queuedText: r.queuedText || null, notice: r.notice || null, clearedAt: r.clearedAt || 0,
     offReasons: r.offReasons || null, ctxWarned: !!r.ctxWarned,
+    conclusion: r.conclusion || null,
     msgs: r.msgs.slice(-MAX_MSGS), dmMsgs: dm};
 }
 function writeState(){
@@ -463,8 +515,9 @@ function mergeRoomsData(remote){
     const local = roomOf(rr.id);
     if (!local){
       const n = Object.assign(newRoomObj(rr.name || '새 안건', rr.id), rr, {
-        pending: false, typingEl: null, typingWho: null, unseen: 0, scrollTop: 0,
+        pending: false, typingEl: null, typingWho: null, unseen: 0, unread: 0, scrollTop: 0,
         counts: rr.counts || {muse: 0, pickle: 0}, msgs: rr.msgs || [],
+        unlimited: rr.unlimited !== false, conclusion: rr.conclusion || null,
         dmMsgs: rr.dmMsgs || {muse: [], pickle: []}});
       rooms.push(n);
       changed++;
@@ -494,7 +547,7 @@ function mergeRoomsData(remote){
     local.dmMsgs = dm;
     let dirty = JSON.stringify(local.msgs) !== beforeSig;
     if (remoteNewer){
-      ['name', 'pinned', 'turns', 'custom', 'spoken', 'ended', 'lastMeetAt', 'participants', 'queuedText']
+      ['name', 'pinned', 'turns', 'unlimited', 'custom', 'spoken', 'ended', 'lastMeetAt', 'participants', 'queuedText', 'conclusion']
         .forEach(k => {
           if (rr[k] === undefined) return;
           if (JSON.stringify(rr[k]) === JSON.stringify(local[k])) return;
@@ -518,8 +571,9 @@ function applyRoomsData(data){
   if (had){
     rooms = data.rooms.map(r => {
       const n = newRoomObj(r.name, r.id);
-      return Object.assign(n, r, {pending: false, typingEl: null, typingWho: null, unseen: 0, scrollTop: 0,
+      return Object.assign(n, r, {pending: false, typingEl: null, typingWho: null, unseen: 0, unread: 0, scrollTop: 0,
         counts: r.counts || {muse: 0, pickle: 0},
+        unlimited: r.unlimited !== false, conclusion: r.conclusion || null,
         /* 이미 저장된 답글 인용 말풍선 정리: 대표님 말씀만 남기고 중복 제거 */
         msgs: (r.msgs || []).map(m => m.k === 'me'
             ? Object.assign({}, m, {text: stripHeader(m.text)}) : m)
@@ -662,6 +716,11 @@ function agentNode(sp, text, badge, time, atts){
   rb.type = 'button';
   rb.addEventListener('click', () => setReplyTarget(sp, text));
   meta.appendChild(rb);
+  const cpin = mk('button', 'replybtn pinbtn', '결론 고정');
+  cpin.type = 'button';
+  cpin.title = '이 발언을 이 방의 결론으로 고정';
+  cpin.addEventListener('click', () => setConclusionFrom(sp, text));
+  meta.appendChild(cpin);
   const b = mk('div', 'bubble', text);
   if (atts && atts.length) b.appendChild(attFiles(atts));
   w.appendChild(meta); w.appendChild(b); d.appendChild(img); d.appendChild(w);
@@ -735,6 +794,80 @@ function emptyNode(r){
   return d;
 }
 
+/* ================= 결론 고정 바 · 토스트 ================= */
+const conclBar = $('conclBar'), conclText = $('conclText'), conclApply = $('conclApply'), conclClear = $('conclClear');
+let conclFull = '', conclApplyBusy = false, toastTimer = null;
+function extractConclusionTag(text){
+  const s = String(text || '');
+  const i = s.lastIndexOf('@결론');
+  if (i < 0) return '';
+  const rest = s.slice(i + 3).replace(/^[\s:：\-–—]+/, '');
+  return rest.split('\n')[0].replace(/\s+/g, ' ').trim().slice(0, 240);
+}
+function maybeAutoConclusion(r, m){
+  if (!r || !m || m.k === 'sys' || m.k === 'summary') return;
+  const t = extractConclusionTag(m.text);
+  if (!t) return;
+  if (r.conclusion && r.conclusion.text === t) return;
+  r.conclusion = {text: t, by: m.k || 'me', at: Date.now(), srcId: m.id || null, auto: true};
+  r.upd = Date.now();
+  if (ready && r.id === cur) renderConclusion();
+}
+function setConclusionFrom(sp, text){
+  const r = act(); if (!r) return;
+  const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 240);
+  if (!t) return;
+  r.conclusion = {text: t, by: sp || 'me', at: Date.now(), srcId: null, auto: false};
+  r.upd = Date.now();
+  renderConclusion(); saveState();
+  toast('결론으로 고정했습니다', 'ok');
+}
+function renderConclusion(){
+  const r = act();
+  const c = r && r.conclusion;
+  if (!c || !c.text){
+    conclBar.classList.add('hidden');
+    conclText.textContent = ''; conclText.removeAttribute('title');
+    conclFull = '';
+    return;
+  }
+  conclFull = c.text;
+  conclText.textContent = c.text;
+  conclText.title = c.text;
+  const who = c.by === 'me' ? '대표님' : (c.by ? agOf(c.by).short : '');
+  const when = c.at ? new Date(c.at).toLocaleTimeString('ko-KR', {hour: '2-digit', minute: '2-digit'}) : '';
+  conclBar.setAttribute('aria-label', '고정 결론' + (who ? ' · ' + who : '') + (when ? ' · ' + when : '') + ': ' + c.text);
+  conclBar.classList.remove('hidden');
+  conclApply.disabled = false;
+}
+async function applyConclusion(){
+  const r = act(); if (!r || !r.conclusion || !r.conclusion.text) return;
+  if (conclApplyBusy) return;
+  conclApplyBusy = true; conclApply.disabled = true;
+  inputRoom.value = '결론을 바로 적용해 주세요: ' + r.conclusion.text;
+  autoGrow(inputRoom); refreshSend('room');
+  const ok = await doSendRoom();
+  conclApplyBusy = false; conclApply.disabled = false;
+  if (ok) toast('결론을 실행 지시로 보냈습니다', 'ok');
+}
+function clearConclusion(){
+  const r = act(); if (!r || !r.conclusion) return;
+  r.conclusion = null; r.upd = Date.now();
+  renderConclusion(); saveState();
+  toast('결론 고정을 해제했습니다');
+}
+function toast(text, kind){
+  const el = $('toast'); if (!el) return;
+  el.textContent = '';
+  if (kind === 'ok') el.appendChild(mk('span', 'tick', '✓'));
+  el.appendChild(document.createTextNode(text));
+  el.className = 'toast show' + (kind === 'ok' ? ' ok' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = 'toast'; }, 3000);
+}
+conclApply.addEventListener('click', applyConclusion);
+conclClear.addEventListener('click', clearConclusion);
+
 /* ================= 방 상태 저장/표시 ================= */
 function pushMsg(r, m){
   if (m.id && r.msgs.some(x => x.id === m.id)) return false;
@@ -754,6 +887,11 @@ function pushMsg(r, m){
     chatRoom.appendChild(nodeOf(m));
     if (r.typingEls) r.typingEls.forEach(el => chatRoom.appendChild(el));
   }
+  maybeAutoConclusion(r, m);
+  if (!suppressUnread && r.id !== cur && m.k !== 'me' && m.k !== 'sys' && m.k !== 'summary'){
+    r.unread = (r.unread || 0) + 1;
+  }
+  refreshRoomRow(r);
   saveState();
   return true;
 }
@@ -770,7 +908,8 @@ function pushDm(r, agent, m){
 }
 
 function totalTurns(r){
-  return r.turns * Math.max(1, selectedParticipants(r).length);
+  if (isUnlimited(r)) return Infinity;
+  return Math.max(0, Number(r.turns) || 0) * Math.max(1, selectedParticipants(r).length);
 }
 function roomContextChars(r){
   return (r.msgs || []).reduce((n, m) => n + String(m.text || '').length, 0);
@@ -780,11 +919,14 @@ function ctxLabel(r){
   return '컨텍스트 약 ' + (n >= 1000 ? (Math.round(n / 100) / 10) + 'k' : n) + '자';
 }
 const CTX_WARN = 100000;
+function shortCtx(r){
+  const n = roomContextChars(r);
+  return '컨텍스트 ' + (n >= 1000 ? (Math.round(n / 100) / 10) + 'k' : n) + '자';
+}
 function metaText(r){
-  const base = r.ended ? '회의 종료됨 · 잔여 0회'
-    : ('발언 ' + r.spoken + '/' + totalTurns(r) + '회 · 잔여 '
-       + Math.max(0, totalTurns(r) - r.spoken) + '회');
-  return base + ' · ' + ctxLabel(r);
+  if (isUnlimited(r))
+    return (r.ended ? '종료 · ' : '') + '발언 ' + r.spoken + '회 · ' + shortCtx(r);
+  return (r.ended ? '종료 · ' : ('발언 ' + r.spoken + '/' + totalTurns(r) + '회 · ')) + shortCtx(r);
 }
 function roomSummaryMd(r){
   const lines = ['# ' + r.name + ' 대화 요약', '',
@@ -798,10 +940,41 @@ function roomSummaryMd(r){
   return lines.join('\n');
 }
 function orderedRooms(){ return [...rooms.filter(r => r.pinned), ...rooms.filter(r => !r.pinned)]; }
-function updateRoomMeta(r){
-  const el = sList.querySelector('.ritem[data-id="' + r.id + '"] .rmeta');
-  if (el) el.textContent = metaText(r);
+function previewText(r){
+  const list = r.msgs || [];
+  for (let i = list.length - 1; i >= 0; i--){
+    const m = list[i];
+    if (!m || m.k === 'sys') continue;
+    if (m.k === 'summary') return '📄 대화 요약';
+    const who = m.k === 'me' ? '대표님' : agOf(m.k).short;
+    const t = String(m.k === 'me' ? stripHeader(m.text) : (m.text || '')).replace(/\s+/g, ' ').trim();
+    if (!t) continue;
+    return who + ': ' + t;
+  }
+  return '아직 발언이 없습니다';
 }
+function cssEsc(s){ return (window.CSS && CSS.escape) ? CSS.escape(s) : String(s).replace(/["\\]/g, '\\$&'); }
+function refreshRoomRow(r){
+  if (!r || !ready) return;
+  const li = sList.querySelector('.ritem[data-id="' + cssEsc(r.id) + '"]');
+  if (!li) return;
+  const meta = li.querySelector('.rmeta'); if (meta) meta.textContent = metaText(r);
+  const prev = li.querySelector('.rprev'); if (prev) prev.textContent = previewText(r);
+  const nline = li.querySelector('.rnmline'); if (!nline) return;
+  let ub = nline.querySelector('.runread');
+  const n = r.unread || 0;
+  if (n > 0){
+    if (!ub){ ub = mk('span', 'runread'); nline.appendChild(ub); }
+    const txt = n > 99 ? '99+' : String(n);
+    if (ub.textContent !== txt){
+      ub.textContent = txt;
+      ub.classList.remove('pop'); void ub.offsetWidth; ub.classList.add('pop');
+    }
+    ub.setAttribute('aria-label', r.name + ' 새 발언 ' + n + '개');
+    ub.title = '새 발언 ' + n + '개';
+  } else if (ub){ ub.remove(); }
+}
+function updateRoomMeta(r){ refreshRoomRow(r); }
 
 /* ================= 안건방 목록 ================= */
 let editId = null, editDraft = null;
@@ -846,10 +1019,25 @@ function editPanel(r){
 }
 let selMode=false; const selRooms=new Set();
 function roomItem(r){
-  const li = mk('li', 'ritem' + (r.id === cur ? ' on' : ''));
-  if (selMode && r.id !== MAIN_ID){ const cb=document.createElement('input'); cb.type='checkbox'; cb.checked=selRooms.has(r.id); cb.onchange=()=>{cb.checked?selRooms.add(r.id):selRooms.delete(r.id);}; li.appendChild(cb); }
+  const selectable = selMode && r.id !== MAIN_ID;
+  const li = mk('li', 'ritem' + (r.id === cur ? ' on' : '') + (selectable ? ' sel' : '') + (selectable && selRooms.has(r.id) ? ' checked' : ''));
   li.dataset.id = r.id;
   const row = mk('div', 'riprow');
+  if (selectable){
+    const lab = mk('label', 'rsel');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.checked = selRooms.has(r.id);
+    cb.setAttribute('aria-label', r.name + ' 선택');
+    cb.addEventListener('change', () => {
+      if (cb.checked) selRooms.add(r.id); else selRooms.delete(r.id);
+      li.classList.toggle('checked', cb.checked);
+      updateSelBar();
+    });
+    const box = mk('span', 'cbox');
+    box.setAttribute('aria-hidden', 'true');
+    lab.appendChild(cb); lab.appendChild(box);
+    row.appendChild(lab);
+  }
   const open = mk('button', 'ropen');
   open.type = 'button'; open.dataset.act = 'open';
   open.setAttribute('aria-current', r.id === cur ? 'true' : 'false');
@@ -857,8 +1045,17 @@ function roomItem(r){
   const pin = mk('span', 'rpinmark' + (r.pinned ? ' show' : ''), '📌');
   pin.setAttribute('aria-hidden', 'true');
   const main = mk('span', 'rmain');
-  main.appendChild(mk('b', 'rnm', r.name));
+  const nmline = mk('span', 'rnmline');
+  nmline.appendChild(mk('b', 'rnm', r.name));
+  if (r.unread > 0){
+    const ub = mk('span', 'runread pop', r.unread > 99 ? '99+' : String(r.unread));
+    ub.setAttribute('aria-label', r.name + ' 새 발언 ' + r.unread + '개');
+    ub.title = '새 발언 ' + r.unread + '개';
+    nmline.appendChild(ub);
+  }
+  main.appendChild(nmline);
   main.appendChild(mk('span', 'rmeta', metaText(r)));
+  main.appendChild(mk('span', 'rprev', previewText(r)));
   open.appendChild(pin); open.appendChild(main);
   const edit = mk('button', 'redit-btn', '⋯');
   edit.type = 'button'; edit.dataset.act = 'edit';
@@ -871,16 +1068,30 @@ function roomItem(r){
 }
 
 document.addEventListener('click', e=>{
-  if(e.target.id==='selModeBtn'){ selMode=!selMode; document.getElementById('selBar').classList.toggle('hidden',!selMode); renderSidebar(); }
-  if(e.target.id==='selDel'){ if(!selRooms.size) return; if(!confirm(selRooms.size+'개 방을 삭제할까요?')) return; rooms=rooms.filter(r=>!selRooms.has(r.id)); selRooms.clear(); if(!roomOf(cur)) cur=MAIN_ID; renderSidebar(); saveState(); mountRoom(cur); }
-  if(e.target.id==='selSum'){ const md=[...selRooms].map(id=>roomOf(id)).filter(Boolean).map(roomSummaryMd).join('\n\n---\n\n'); if(!md) return; const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([md],{type:'text/markdown'})); a.download='회의실-선택요약.md'; a.click(); }
+  if(e.target.id==='selModeBtn'){ selMode=!selMode; if(!selMode) selRooms.clear(); renderSidebar(); }
+  if(e.target.id==='selDel'){ if(!selRooms.size) return; if(!confirm(selRooms.size+'개 방을 삭제할까요?')) return; rooms=rooms.filter(r=>!selRooms.has(r.id)); selRooms.clear(); if(!roomOf(cur)) cur=MAIN_ID; renderSidebar(); saveState(); mountRoom(cur); toast('선택한 방을 삭제했습니다'); }
+  if(e.target.id==='selSum'){ const md=[...selRooms].map(id=>roomOf(id)).filter(Boolean).map(roomSummaryMd).join('\n\n---\n\n'); if(!md) return; const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([md],{type:'text/markdown'})); a.download='회의실-선택요약.md'; a.click(); toast('선택한 ' + selRooms.size + '개 방의 요약을 받았습니다', 'ok'); }
 });
+function updateSelBar(){
+  const bar = $('selBar'); if (!bar) return;
+  bar.classList.toggle('hidden', !selMode);
+  const n = selRooms.size;
+  const cnt = $('selCount'); if (cnt) cnt.textContent = n + '개 선택';
+  const del = $('selDel'), sum = $('selSum');
+  if (del) del.disabled = !n;
+  if (sum) sum.disabled = !n;
+  const mb = $('selModeBtn');
+  if (mb){ mb.textContent = selMode ? '완료' : '선택'; mb.setAttribute('aria-pressed', String(selMode)); mb.classList.toggle('on', selMode); }
+  const list = $('listNormal');
+  if (list) list.classList.toggle('has-sel', selMode);
+}
 function renderSidebar(){
   if (canonicalize()) saveState();
   listPinned.innerHTML = ''; listNormal.innerHTML = '';
   orderedRooms().forEach(r => (r.pinned ? listPinned : listNormal).appendChild(roomItem(r)));
   groupPinned.classList.toggle('hidden', !rooms.some(r => r.pinned));
   roomCount.textContent = rooms.length;
+  updateSelBar();
 }
 /* 같은 이름 방은 하나로 합친다. 로컬 저장본·서버 동기화본 어느 쪽에서
    들어와도 목록을 그리기 전에 항상 거치게 해 중복이 다시 보이지 않게 한다.
@@ -1122,10 +1333,11 @@ function updateCbar(){
   const r = act();
   if (!r) return;
   cbarName.textContent = r.name;
-  cbarMeta.textContent = r.ended ? '· 종료' : ('· ' + r.spoken + '/' + totalTurns(r) + '회');
+  cbarMeta.textContent = r.ended ? '· 종료' : (isUnlimited(r) ? '· 무제한' : ('· ' + r.spoken + '/' + totalTurns(r) + '회'));
 }
 chatRoom.addEventListener('scroll', () => {
   const r = act(); if (!r) return;
+  topbar.classList.toggle('scrolled', chatRoom.scrollTop > 4);
   roomStick = nearBottom(chatRoom);
   if (roomStick){ pillRoom.classList.remove('show'); r.unseen = 0; }
   if (viewRoom.classList.contains('hidden') || layoutLock || progScroll){
@@ -1220,6 +1432,7 @@ function mountRoom(id){
   if (!next) return;
   saveScroll();
   cur = id;
+  next.unread = 0;
   next.msgs = next.msgs.filter(m => !isAnnounceText(m && m.text));
   while (chatRoom.firstChild) chatRoom.removeChild(chatRoom.firstChild);
   chatRoom.appendChild(dayNode(dayText(next)));
@@ -1231,6 +1444,11 @@ function mountRoom(id){
   roomNowPin.classList.toggle('hidden', !next.pinned);
   customOpen = false;
   customRow.classList.add('hidden');
+  turnCfgOpen = false;
+  turnCfg.classList.remove('open');
+  turnCfgBtn.setAttribute('aria-expanded', 'false');
+  turnCfg.setAttribute('aria-hidden', 'true');
+  if (turnCfg.inert !== undefined) turnCfg.inert = true;
   layoutLock = false; lastY = 0;
 
   renderDmThreads(next);
@@ -1242,6 +1460,7 @@ function mountRoom(id){
     markProg(220);
     chatRoom.scrollTop = next.scrollTop || chatRoom.scrollHeight;
     roomStick = nearBottom(chatRoom);
+    topbar.classList.toggle('scrolled', chatRoom.scrollTop > 4);
     dmScroll(true);
   });
   saveState();
@@ -1253,7 +1472,84 @@ const stateChip = $('stateChip'), stateText = $('stateText');
 const segEl = $('turnSeg');
 const customRow = $('customRow'), turnInput = $('turnInput'), turnApply = $('turnApply');
 const customBtn = segEl.querySelector('button[data-turn="custom"]');
+const turnCfgBtn = $('turnCfgBtn'), turnCfg = $('turnCfg'), turnCfgLabel = $('turnCfgLabel'), turnCfgIco = $('turnCfgIco');
+const turnUnlimited = $('turnUnlimited'), tcLimit = $('tcLimit');
 let customOpen = false;
+let turnCfgOpen = false;
+
+/* ================= AI별 실시간 상태 칩 ================= */
+function computeAgentStates(){
+  const now = Date.now();
+  const r = act();
+  const out = {};
+  approvedParticipants().forEach(p => {
+    const pid = p.id;
+    const pend = (feedSnapshot.items || []).filter(it => it && it.status === 'pending' && agentOf(it.source) === pid)
+      .filter(it => {
+        const t = new Date(it.created_at || 0).getTime();
+        return !t || (now - t) < PENDING_TTL;
+      });
+    let state = 'idle', since = 0, leased = false;
+    if (pend.length){
+      since = Math.max(0, ...pend.map(it => {
+        const t = new Date(it.created_at || 0).getTime(); return t ? now - t : 0;
+      }));
+      leased = pend.some(it => it.leased === true || it.leased_at || it.lease_until || it.claimed_at || it.taken_at);
+      state = (leased || since < STALE_MS) ? 'answering' : 'stale';
+    } else {
+      const localWait = !!(r && r.pending && (r.pendingWho && r.pendingWho.length
+        ? r.pendingWho.includes(pid)
+        : (r.nextOnServer === pid || nextSpeaker(r) === pid)));
+      const dmWait = dmPending.some(x => !x.bound && x.agent === pid && now - x.at < 10 * 60 * 1000);
+      if ((localWait && (now - (r.pendingSince || now)) < STALE_MS) || dmWait){
+        state = 'answering';
+        if (localWait) since = Math.max(0, now - (r.pendingSince || now));
+      }
+    }
+    out[pid] = {state, since, leased, lastAt: lastReplyAt[pid] || 0};
+  });
+  return out;
+}
+function agentStateLabel(st){
+  if (st === 'answering') return '답변중';
+  if (st === 'stale') return '지연/무응답';
+  return '대기';
+}
+function renderAgentStatus(){
+  const box = $('agentStatus'); if (!box) return;
+  const parts = approvedParticipants();
+  const states = computeAgentStates();
+  const sig = parts.map(p => p.id + ':' + states[p.id].state).join('|');
+  if (sig !== lastAgentSig || box.children.length !== parts.length){
+    lastAgentSig = sig;
+    box.textContent = '';
+    parts.forEach(p => {
+      const info = states[p.id];
+      const a = agOf(p.id);
+      const chip = mk('span', 'astatchip ' + info.state);
+      chip.setAttribute('role', 'listitem');
+      chip.dataset.agent = p.id;
+      chip.dataset.state = info.state;
+      chip.appendChild(mk('i', 's'));
+      chip.appendChild(mk('b', '', a.short));
+      chip.appendChild(mk('em', 'alab', agentStateLabel(info.state)));
+      box.appendChild(chip);
+    });
+  }
+  [...box.children].forEach(chip => {
+    const info = states[chip.dataset.agent]; if (!info) return;
+    const lab = chip.querySelector('.alab');
+    if (lab) lab.textContent = agentStateLabel(info.state);
+    const a = agOf(chip.dataset.agent);
+    let desc = a.short + ': ' + agentStateLabel(info.state);
+    if (info.state === 'stale') desc += ' (' + Math.max(1, Math.round(info.since / 60000)) + '분째 응답 없음)';
+    else if (info.state === 'answering' && info.leased) desc += ' (에이전트가 수신함)';
+    else if (info.state === 'idle' && info.lastAt) desc += ' · 마지막 답변 ' + hmOf(new Date(info.lastAt).toISOString());
+    chip.title = desc;
+    chip.setAttribute('aria-label', desc);
+  });
+  box.classList.toggle('hidden', parts.length === 0);
+}
 
 function nextSpeaker(r){
   const order = selectedParticipants();
@@ -1302,9 +1598,14 @@ function renderNotice(){
 function renderRoom(){
   const r = act(); if (!r) return;
   renderNotice();
-  pText.innerHTML = '발언 ' + r.spoken + '<span class="of"> / ' + totalTurns(r)
-    + '회 · 1인 ' + r.turns + '회</span>';
-  pLeft.textContent = '잔여 ' + (r.ended ? 0 : Math.max(0, totalTurns(r) - r.spoken)) + '회';
+  if (isUnlimited(r)){
+    pText.innerHTML = '발언 ' + r.spoken + '<span class="of"> · 무제한</span>';
+    pLeft.textContent = r.ended ? '종료됨' : '';
+  } else {
+    pText.innerHTML = '발언 ' + r.spoken + '<span class="of"> / ' + totalTurns(r)
+      + '회 · 1인 ' + r.turns + '회</span>';
+    pLeft.textContent = '잔여 ' + (r.ended ? 0 : Math.max(0, totalTurns(r) - r.spoken)) + '회';
+  }
   endMeet.disabled = !!r.ended;
   endMeet.textContent = r.ended ? '종료됨' : '회의 종료';
 
@@ -1317,7 +1618,9 @@ function renderRoom(){
   updateRoomHint();
   ensureTyping(r);
   syncRoomSend();
-  markSeg();
+  renderConclusion();
+  renderTurnCfg();
+  renderAgentStatus();
 }
 function markSeg(){
   const r = act(); if (!r) return;
@@ -1331,11 +1634,66 @@ function markSeg(){
   customBtn.textContent = r.custom ? (r.turns + '회 ✎') : '직접';
   customBtn.title = r.custom ? '직접 입력한 발언권 ' + r.turns + '회 (다시 입력)' : '발언권 직접 입력';
   customBtn.setAttribute('aria-label', customBtn.title);
+  const unl = isUnlimited(r);
+  turnUnlimited.checked = unl;
+  turnCfgIco.textContent = unl ? '∞' : '⏱';
+  turnCfgLabel.textContent = unl ? '무제한' : (r.custom ? (r.turns + '회 ✎') : (r.turns + '회'));
+  turnCfgBtn.classList.toggle('limited', !unl);
+}
+function renderTurnCfg(){
+  const r = act(); if (!r) return;
+  const unl = isUnlimited(r);
+  tcLimit.classList.toggle('hidden', unl);
+  if (unl){
+    customOpen = false;
+    customRow.classList.add('hidden');
+  }
+  markSeg();
+}
+function setTurnCfgOpen(open){
+  turnCfgOpen = !!open;
+  turnCfg.classList.toggle('open', turnCfgOpen);
+  turnCfgBtn.setAttribute('aria-expanded', String(turnCfgOpen));
+  turnCfg.setAttribute('aria-hidden', String(!turnCfgOpen));
+  if (turnCfg.inert !== undefined) turnCfg.inert = !turnCfgOpen;
+  if (!turnCfgOpen){
+    customOpen = false;
+    customRow.classList.add('hidden');
+    markSeg();
+  }
+  markProg();
+}
+function setUnlimited(on){
+  const r = act(); if (!r) return;
+  const want = !!on, was = isUnlimited(r);
+  if (want === was){ renderTurnCfg(); return; }
+  r.upd = Date.now();
+  if (want){
+    r.unlimited = true;
+    if (r.ended){ r.ended = false; r.spoken = 0; r.counts = {muse: 0, pickle: 0}; }
+    pushMsg(r, {id: uid('l:'), k: 'sys', text: '발언권을 무제한으로 바꿨습니다 · 횟수 제한 없이 이어서 말할 수 있습니다.'});
+  } else {
+    r.unlimited = false;
+    if (r.ended){ r.ended = false; r.spoken = 0; r.counts = {muse: 0, pickle: 0};
+      pushMsg(r, {id: uid('l:'), k: 'sys', text: '1인 발언권 ' + r.turns + '회로 새 회의를 시작합니다.'});
+    } else if ((r.turns || 0) * Math.max(1, selectedParticipants(r).length) <= r.spoken){
+      if (r.meetId){ ignoredMeetings.add(r.meetId); cancelOnServer(r); r.meetId = null; }
+      cancelTyping(r);
+      r.pending = false; r.nextOnServer = null; r.spoken = 0; r.counts = {muse: 0, pickle: 0};
+      pushMsg(r, {id: uid('l:'), k: 'sys', text: '1인 발언권 ' + r.turns + '회 제한을 켜고 새 회의로 다시 셉니다.'});
+    } else {
+      pushMsg(r, {id: uid('l:'), k: 'sys', text: '턴 제한을 켰습니다 · 1인 ' + r.turns + '회(전체 ' + totalTurns(r) + '회)까지 AI 자동 토론이 이어집니다.'});
+    }
+  }
+  scrollRoom(true);
+  renderRoom(); saveState();
 }
 function updateRoomHint(){
   const r = act(); if (!r) return;
-  if (r.ended) hintRoom.textContent = '회의가 종료되었습니다 · 발언권 기준을 다시 고르면 새 회의로 이어집니다';
-  else if (r.spoken >= totalTurns(r)) hintRoom.textContent = '발언권을 모두 썼습니다 · 말씀하시면 전원이 한 번씩 답합니다';
+  if (r.ended) hintRoom.textContent = isUnlimited(r)
+    ? '회의가 종료되었습니다 · 새 말씀을 걸면 다시 이어집니다'
+    : '회의가 종료되었습니다 · 발언권 기준을 다시 고르면 새 회의로 이어집니다';
+  else if (!isUnlimited(r) && r.spoken >= totalTurns(r)) hintRoom.textContent = '발언권을 모두 썼습니다 · 말씀하시면 전원이 한 번씩 답합니다';
   else if (r.pending) hintRoom.textContent = '답변을 기다리는 중… · 회의는 릴레이에서 진행됩니다';
   else hintRoom.textContent = '말을 걸면 전원이 동시에 받아 준비 끝난 순서대로 답합니다';
 }
@@ -1368,15 +1726,18 @@ function cancelOnServer(r){
 }
 function endMeeting(via){
   const r = act(); if (!r || r.ended) return;
-  const left = Math.max(0, totalTurns(r) - r.spoken);
+  const unl = isUnlimited(r);
+  const left = unl ? 0 : Math.max(0, totalTurns(r) - r.spoken);
   if (r.meetId){ ignoredMeetings.add(r.meetId); cancelOnServer(r); r.meetId = null; }
   cancelTyping(r);
   r.pending = false; r.nextOnServer = null; r.ended = true;
   r.upd = Date.now();
-  r.spoken = Math.max(r.spoken, totalTurns(r));
+  if (!unl) r.spoken = Math.max(r.spoken, totalTurns(r));
   pushMsg(r, {id: uid('l:'), k: 'sys', text: via === 'keyword'
-    ? '‘회의 종료’ — 남은 발언권 ' + left + '회를 정리하고 회의를 끝냈습니다.'
-    : '회의를 종료했습니다 · 잔여 0회. 발언권 기준을 다시 고르면 새 회의로 이어집니다.'});
+    ? (unl ? '‘회의 종료’ — 회의를 끝냈습니다.'
+           : '‘회의 종료’ — 남은 발언권 ' + left + '회를 정리하고 회의를 끝냈습니다.')
+    : (unl ? '회의를 종료했습니다. 새 말씀을 걸면 다시 이어집니다.'
+           : '회의를 종료했습니다 · 잔여 0회. 발언권 기준을 다시 고르면 새 회의로 이어집니다.')});
   scrollRoom(true);
   renderRoom(); saveState();
 }
@@ -1384,6 +1745,7 @@ function setTurns(n, custom){
   const r = act(); if (!r) return;
   r.upd = Date.now();
   r.custom = !!custom;
+  if (isUnlimited(r)) r.unlimited = false;
   if (r.ended){
     r.ended = false; r.spoken = 0; r.counts = {muse: 0, pickle: 0}; r.turns = n;
     pushMsg(r, {id: uid('l:'), k: 'sys', text: '1인 발언권 ' + n + '회로 새 회의를 시작합니다.'});
@@ -1449,6 +1811,8 @@ turnInput.addEventListener('keydown', e => {
   else if (e.key === 'Escape'){ e.preventDefault(); closeCustom(); }
 });
 endMeet.addEventListener('click', () => endMeeting('button'));
+turnCfgBtn.addEventListener('click', () => setTurnCfgOpen(!turnCfgOpen));
+turnUnlimited.addEventListener('change', () => setUnlimited(turnUnlimited.checked));
 
 /* ================= 첨부 ================= */
 const pending = {room: [], dm: []};
@@ -1654,7 +2018,11 @@ function setLive(kind){
   if (!dot) return;
   dot.className = 'dot' + (kind === 'on' ? '' : (kind === 'busy' ? ' busy' : ' off'));
   tag.textContent = kind === 'on' ? '실시간' : (kind === 'busy' ? '연결 중' : '오프라인');
+  tag.dataset.state = kind;
+  tag.title = '마지막 갱신 ' + nowHM();
 }
+window.addEventListener('offline', () => setLive('off'));
+window.addEventListener('online', () => { if (token() && booted){ pollFeed(false); pollReplies(); } });
 function logout(msg){
   localStorage.removeItem('sessionToken');
   stopPolling();
@@ -2001,8 +2369,9 @@ function ingestMeeting(r, mid, list, initial){
       if (initial){ badge = '발언 ' + (it.turn_index || 1) + '/' + max; }
       else {
         r.spoken += 1;
+        r.counts = r.counts || {};
         r.counts[sp] = (r.counts[sp] || 0) + 1;
-        badge = '발언 ' + r.counts[sp] + '/' + r.turns;
+        badge = isUnlimited(r) ? ('발언 ' + r.counts[sp]) : ('발언 ' + r.counts[sp] + '/' + r.turns);
       }
       if (pushMsg(r, {id: 'm:' + it.id, k: sp, text: it.reply,
         t: hmOf(it.replied_at || it.created_at), badge: badge,
@@ -2055,6 +2424,8 @@ function ingestDmFeed(list){
 }
 function ingestFeed(items, initial){
   if (!Array.isArray(items)) return;
+  const prevSuppress = suppressUnread;
+  suppressUnread = suppressUnread || !!initial;
   const groups = new Map();
   items.forEach(it => {
     if (!it || !it.meeting_id) return;
@@ -2108,6 +2479,8 @@ function ingestFeed(items, initial){
   });
   roomPending = roomPending.filter(p => !p.bound);
   dmPending = dmPending.filter(p => !p.bound);
+  suppressUnread = prevSuppress;
+  renderAgentStatus();
   if (ready) renderAll();
 }
 function ingestReplies(items){
@@ -2146,8 +2519,18 @@ async function pollFeed(initial){
   if (!token()) return;
   try{
     const d = await api('/api/agent-chat/feed');
-    ingestFeed(d.items || [], initial);
+    const items = d.items || [];
+    feedSnapshot = {items, at: Date.now()};
+    items.forEach(it => {
+      if (!it || it.status !== 'done' || !it.source) return;
+      const t = new Date(it.replied_at || it.created_at || 0).getTime();
+      if (!t) return;
+      const sp = agentOf(it.source);
+      if (t > (lastReplyAt[sp] || 0)) lastReplyAt[sp] = t;
+    });
+    ingestFeed(items, initial);
     setLive('on');
+    renderAgentStatus();
     return true;
   }catch(e){
     if (e.message !== '401') setLive('off');
@@ -2245,12 +2628,12 @@ $('replyCancel').addEventListener('click', () => setReplyTarget(null));
 
 let resendNoPush = false;
 async function doSendRoom(){
-  const r = act(); if (!r) return;
+  const r = act(); if (!r) return false;
   const text = inputRoom.value.trim();
-  if (!text && !pending.room.length) return;
+  if (!text && !pending.room.length) return false;
   if (!END_RE.test(text) && !selectedParticipants().length){
     pushMsg(r, {id: uid('l:'), k: 'sys', text: '참가자를 한 명 이상 골라주세요.', warn: true});
-    scrollRoom(true); return;
+    scrollRoom(true); return false;
   }
   const atts = takeAttach('room');
   const shown = displayAtts(atts);
@@ -2263,7 +2646,7 @@ async function doSendRoom(){
   inputRoom.value = ''; autoGrow(inputRoom); refreshSend('room');
   scrollRoom(true);
 
-  if (END_RE.test(text)){ endMeeting('keyword'); return; }
+  if (END_RE.test(text)){ endMeeting('keyword'); return true; }
   if (r.pending && r.meetId){
     /* 끼어든 말씀 우선: 진행 중 회의의 남은 턴은 취소하고 새 말씀으로 이어간다 */
     ignoredMeetings.add(r.meetId);
@@ -2273,13 +2656,24 @@ async function doSendRoom(){
     cancelTyping(r);
   }
   if (r.ended){
-    pushMsg(r, {id: uid('l:'), k: 'sys', text: '회의가 종료된 상태입니다. 발언권 기준을 다시 고르면 새 회의로 이어집니다.'});
-    scrollRoom(true); refreshSend('room'); return;
+    if (isUnlimited(r)){
+      /* 무제한 방: 새 말씀을 걸면 회의가 바로 이어진다 */
+      r.ended = false; r.spoken = 0; r.counts = {muse: 0, pickle: 0}; r.upd = Date.now();
+    } else {
+      pushMsg(r, {id: uid('l:'), k: 'sys', text: '회의가 종료된 상태입니다. 발언권 기준을 다시 고르면 새 회의로 이어집니다.'});
+      scrollRoom(true); refreshSend('room'); return false;
+    }
   }
   let order = orderedParticipants(r);
-  const left = Math.max(0, totalTurns(r) - r.spoken);
-  /* 발언권이 소진돼도 대표님 말씀에는 전원이 한 번씩 무조건 답한다 */
-  let n = Math.min(Math.max(left, order.length), SERVER_TURNS_MAX);
+  let n;
+  if (isUnlimited(r)){
+    /* 무제한: 이번 말씀에는 참여 AI가 한 번씩 답한다(자동 토론 연쇄 없음) */
+    n = Math.min(Math.max(1, order.length), SERVER_TURNS_MAX);
+  } else {
+    const left = Math.max(0, totalTurns(r) - r.spoken);
+    /* 발언권이 소진돼도 대표님 말씀에는 전원이 한 번씩 무조건 답한다 */
+    n = Math.min(Math.max(left, order.length), SERVER_TURNS_MAX);
+  }
   let payloadText = text;
   if (replyTarget){
     order = [replyTarget.agent];
@@ -2311,11 +2705,13 @@ async function doSendRoom(){
       participants: order, attachments: uploadIds})});
     hintRoom.textContent = '답변을 기다리는 중… · 회의는 릴레이에서 진행됩니다';
     burst();
+    return true;
   }catch(e){
     r.pending = false; r.nextOnServer = null;
     cancelTyping(r);
     pushMsg(r, {id: uid('l:'), k: 'sys', text: '전송 실패 (' + e.message + ') · 잠시 뒤 다시 시도해 주세요.', warn: true});
     renderRoom(); scrollRoom(true);
+    return false;
   }
 }
 async function doSendDm(){
@@ -2485,8 +2881,18 @@ async function boot(){
   await refreshParticipants();
   try{
     const [f, rep] = await Promise.all([api('/api/agent-chat/feed'), api('/api/muse-chat/replies')]);
+    feedSnapshot = {items: f.items || [], at: Date.now()};
+    (f.items || []).forEach(it => {
+      if (!it || it.status !== 'done' || !it.source) return;
+      const t = new Date(it.replied_at || it.created_at || 0).getTime();
+      if (!t) return;
+      const sp = agentOf(it.source);
+      if (t > (lastReplyAt[sp] || 0)) lastReplyAt[sp] = t;
+    });
+    suppressUnread = true;
     ingestFeed(f.items || [], firstHydrate);
     ingestReplies(rep.items || []);
+    suppressUnread = false;
     setLive('on');
   }catch(e){
     if (e.message !== '401'){
@@ -2506,6 +2912,8 @@ async function boot(){
   }
   clearBadge();
   startPolling();
+  if (!window.__agentTimer) window.__agentTimer = setInterval(() => { if (shown) renderAgentStatus(); }, 1000);
+  refreshPushBtn();
   writeState();
 }
 window.addEventListener('beforeunload', () => { clearTimeout(saveT); writeState(); });
@@ -2549,8 +2957,20 @@ async function clearBadge(){
   try{ if (navigator.clearAppBadge) await navigator.clearAppBadge(); }catch(e){}
   if (token()) api('/api/push/read', {method: 'POST', body: '{}'}).catch(() => {});
 }
+function isStandaloneApp(){
+  return window.navigator.standalone === true
+    || !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+}
+function isIOSDevice(){
+  return /iPad|iPhone|iPod/.test(navigator.userAgent || '')
+    || (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+}
+function pushApiReady(){
+  return ('Notification' in window) && ('serviceWorker' in navigator) && ('PushManager' in window);
+}
 async function ensurePushSubscription(){
-  const reg = await navigator.serviceWorker.register('sw.js?v=2305');
+  if (!token()) return null;
+  const reg = await navigator.serviceWorker.register('sw.js?v=2306');
   await navigator.serviceWorker.ready;
   let sub = await reg.pushManager.getSubscription();
   const d = await api('/api/push/vapid-public-key');
@@ -2571,44 +2991,109 @@ async function ensurePushSubscription(){
     });
   }
   const r = await api('/api/push/subscribe', {method: 'POST',
-    body: JSON.stringify({subscription: sub.toJSON()})});
+    body: JSON.stringify({subscription: sub.toJSON(), app: 'office'})});
   window.__pushSubs = r.subs;
   return sub;
+}
+async function enablePushFromBanner(){
+  try{
+    if (!('Notification' in window)){ toast('이 기기는 알림을 지원하지 않습니다'); return; }
+    const perm = await Notification.requestPermission();
+    refreshPushBtn();
+    if (perm !== 'granted'){
+      if (perm === 'denied') toast('알림이 차단됐어요 · 아이폰 설정 › 알림에서 허용하세요');
+      return;
+    }
+    await ensurePushSubscription();
+    refreshPushBtn();
+    const n = window.__pushSubs;
+    toast('알림·배지가 켜졌습니다' + (n ? ' · 서버 구독 ' + n + '개' : ''), 'ok');
+  }catch(e){
+    toast('알림 설정 실패: ' + (e.message || ''));
+  }
+}
+async function testPushNotification(){
+  try{
+    if (!('Notification' in window) || Notification.permission !== 'granted'){
+      toast('먼저 알림을 허용해 주세요'); return;
+    }
+    let reg = null;
+    if ('serviceWorker' in navigator){
+      try{ reg = await navigator.serviceWorker.getRegistration(); }catch(e){ reg = null; }
+      if (!reg) reg = await navigator.serviceWorker.register('sw.js?v=2306');
+      await navigator.serviceWorker.ready;
+    }
+    try{ await ensurePushSubscription(); }catch(e){ /* 구독 재등록 실패해도 로컬 테스트는 진행 */ }
+    const title = 'AI 회의실 테스트 알림';
+    const opts = {body: '알림과 홈 화면 배지가 정상 작동합니다', icon: 'icon-v2-512.png', badge: 'icon-v2-512.png', tag: 'ai-office-test'};
+    if (reg && reg.showNotification) await reg.showNotification(title, opts);
+    else new Notification(title, opts);
+    try{ if (navigator.setAppBadge) await navigator.setAppBadge(1); }catch(e){}
+    toast('테스트 알림을 보냈습니다 · 홈 화면 배지에 1이 떠야 정상', 'ok');
+  }catch(e){
+    toast('테스트 알림 실패: ' + (e.message || ''));
+  }
+}
+function refreshPushBar(){
+  const bar = $('pushBar'); if (!bar) return;
+  bar.textContent = '';
+  bar.className = 'pushbar hidden';
+  /* iOS 일반 Safari 탭: 홈 화면 앱으로 열어야 알림·배지가 된다는 1줄 안내 */
+  if (isIOSDevice() && !isStandaloneApp()){
+    bar.className = 'pushbar hint';
+    bar.appendChild(mk('span', 'pb-note', '🔔 iOS에서는 공유 → ‘홈 화면에 추가’로 연 앱에서만 알림·배지가 작동합니다'));
+    return;
+  }
+  if (!('Notification' in window)) return;
+  const perm = Notification.permission;
+  if (perm === 'granted') return;   // 켜짐 상태는 상단 '테스트 알림' 필로 보여준다
+  if (perm === 'denied'){
+    bar.className = 'pushbar hint';
+    bar.appendChild(mk('span', 'pb-note', '🔕 알림이 차단되어 있어요 · 아이폰 설정 › 알림 › AI 회의실에서 허용하세요'));
+    return;
+  }
+  if (isStandaloneApp() && pushApiReady()){
+    bar.className = 'pushbar enable';
+    const btn = mk('button', 'pb-enable', '🔔 새 발언 알림·배지가 꺼져 있어요 — 여기 눌러서 켜기');
+    btn.type = 'button'; btn.id = 'pushEnableBtn';
+    btn.addEventListener('click', enablePushFromBanner);
+    bar.appendChild(btn);
+    return;
+  }
+  if (isIOSDevice() && !isStandaloneApp()){
+    bar.className = 'pushbar hint';
+    bar.appendChild(mk('span', 'pb-note', '🔔 iOS에서는 공유 → ‘홈 화면에 추가’로 연 앱에서만 알림·배지가 작동합니다'));
+    return;
+  }
 }
 function refreshPushBtn(){
   const btn = $('pushBtn');
   if (!btn) return;
-  if (!('serviceWorker' in navigator) || !('PushManager' in window)
-      || !('Notification' in window)){
-    btn.textContent = '🔔 이 기기는 알림 미지원';
+  if (!pushApiReady()){
+    const pl = $('pushLab'); if (pl) pl.textContent = '이 기기는 알림 미지원';
     btn.disabled = true;
-  }else if (Notification.permission === 'granted'){
-    const pl=$('pushLab'); if(pl) pl.textContent='새 발언 알림 켜짐';
-  }else if (Notification.permission === 'denied'){
-    btn.textContent = '🔔 알림 차단됨 (설정에서 허용)';
-  }else{
-    const pl=$('pushLab'); if(pl) pl.textContent='새 발언 알림 켜기';
+  } else if (Notification.permission === 'granted'){
+    const pl = $('pushLab'); if (pl) pl.textContent = '새 발언 알림 켜짐';
+  } else if (Notification.permission === 'denied'){
+    const pl = $('pushLab'); if (pl) pl.textContent = '알림 차단됨 (설정에서 허용)';
+  } else {
+    const pl = $('pushLab'); if (pl) pl.textContent = '새 발언 알림 켜기';
   }
+  const canTest = ('Notification' in window) && Notification.permission === 'granted';
+  const tb = $('pushTestBtn'); if (tb) tb.classList.toggle('hidden', !canTest);
+  const tp = $('pushTestPill'); if (tp) tp.classList.toggle('hidden', !canTest);
+  refreshPushBar();
 }
-$('pushBtn').addEventListener('click', async () => {
-  try{
-    const perm = await Notification.requestPermission();
-    refreshPushBtn();
-    if (perm !== 'granted') return;
-    await ensurePushSubscription();
-    refreshPushBtn();
-    alert('알림이 켜졌습니다. 서버 구독 ' + (window.__pushSubs || '?') + '개 등록됨.');
-  }catch(e){
-    alert('알림 설정에 실패했습니다: ' + e.message);
-  }
-});
+const pushTestBtnEl = $('pushTestBtn'); if (pushTestBtnEl) pushTestBtnEl.addEventListener('click', testPushNotification);
+const pushTestPillEl = $('pushTestPill'); if (pushTestPillEl) pushTestPillEl.addEventListener('click', testPushNotification);
+$('pushBtn').addEventListener('click', enablePushFromBanner);
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') clearBadge();
+  if (document.visibilityState === 'visible'){ clearBadge(); refreshPushBtn(); }
 });
 window.addEventListener('focus', clearBadge);
 
 /* 최신 배포 버전 배지 — GitHub main 최신 커밋(vNNNN · sha)을 읽어 상단에 항상 표시한다 */
-const APP_VERSION_FALLBACK = 'v2268';
+const APP_VERSION_FALLBACK = 'v2269';
 function setVersionBadge(label, when){
   document.querySelectorAll('.verpill').forEach(el => {
     el.textContent = label;
@@ -2655,9 +3140,14 @@ window.__office = {
   get rooms(){ return rooms; },
   get cur(){ return cur; },
   get sentMap(){ return sentMap; },
+  get feedSnapshot(){ return feedSnapshot; },
   room: act, AG: AG, ingestFeed: ingestFeed, ingestReplies: ingestReplies,
   mountRoom: mountRoom, showTab: showTab, showAgent: showAgent,
   setTurns: setTurns, endMeeting: endMeeting, addRoom: addRoom,
+  setUnlimited: setUnlimited, isUnlimited: isUnlimited, setTurnCfgOpen: setTurnCfgOpen,
+  setConclusionFrom: setConclusionFrom, applyConclusion: applyConclusion, clearConclusion: clearConclusion,
+  computeAgentStates: computeAgentStates, renderAgentStatus: renderAgentStatus,
+  refreshPushBtn: refreshPushBtn, testPushNotification: testPushNotification,
   pollNow: () => { pollFeed(false); pollReplies(); },
   roomsSync: syncRoomsFromServer, roomsData: roomsSyncData,
   uploadAttachments: uploadAttachments, attsFromFeed: attsFromFeed,
