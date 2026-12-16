@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#f2f3f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0b0e" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="ui.css?v=2342">
+<link rel="stylesheet" href="ui.css?v=2343">
 <script src="config.js?v=4"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -42,7 +42,7 @@
     </div>
     <div class="slist" id="sList">
       <div class="sgroup hidden" id="groupPinned">
-        <div class="glab"><span>📌 고정</span></div>
+        <div class="glab"><span class="glab-pin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H6a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>고정</span></div>
         <ul class="rups" id="listPinned"></ul>
       </div>
       <div class="sgroup" id="groupNormal">
@@ -85,7 +85,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <button class="cname" id="cbarExpand" aria-expanded="false" aria-label="상단 메뉴 펼치기">
-        <b id="cbarName">전체 회의실</b><span class="verpill" id="cbarVer" title="최신 배포 버전">v2272</span><span id="cbarMeta">· 무제한</span>
+        <b id="cbarName">전체 회의실</b><span class="verpill" id="cbarVer" title="최신 배포 버전">v2273</span><span id="cbarMeta">· 무제한</span>
       </button>
       <button class="icon-btn cchev" id="cbarChev" aria-label="상단 메뉴 펼치기">
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 9 5.5 5.5L16.5 9"/></svg>
@@ -96,7 +96,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <div class="brandwrap">
-        <div class="brand"><span class="dot" id="liveDot"></span>AI 회의실<span class="demo-tag" id="liveTag">연결 중</span><span class="verpill" id="verPill" title="최신 배포 버전">v2272</span></div>
+        <div class="brand"><span class="dot" id="liveDot"></span>AI 회의실<span class="demo-tag" id="liveTag">연결 중</span><span class="verpill" id="verPill" title="최신 배포 버전">v2273</span></div>
         <div class="rnow"><span class="rnow-lab">안건</span><b id="roomNow">전체 회의실</b><span class="rpin hidden" id="roomNowPin" aria-hidden="true">📌</span></div>
       </div>
       <button class="icon-btn" id="themeBtn" aria-label="테마 바꾸기" title="테마: 자동">
@@ -166,7 +166,7 @@
         <div class="progressrow">
           <span class="pnum" id="pText">발언 0<span class="of"> · 무제한</span></span>
           <span class="pleft" id="pLeft">제한 없음</span>
-          <button class="clearbtn" id="clearMeet" type="button" title="이 방의 대화 내용을 비웁니다">🧹 대화 비우기</button>
+          <button class="clearbtn" id="clearMeet" type="button" title="이 방의 대화 내용을 비웁니다"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3a1.98 1.98 0 0 1 0-2.8l9.6-9.6a1.98 1.98 0 0 1 2.8 0l5.6 5.6a1.98 1.98 0 0 1 0 2.8L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg><span>대화 비우기</span></button>
           <button class="endbtn" id="endMeet" type="button">회의 종료</button>
         </div>
         <div class="partrow">
@@ -217,7 +217,7 @@
       <button class="concl-btn" id="conclClear" type="button">해제</button>
     </div>
     <div class="noticebar" id="noticeBar">
-      <span class="noticelab">📌 필수공지</span>
+      <span class="noticelab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H6a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>필수공지</span>
       <span class="noticetext folded" id="noticeText"></span><button class="noticeedit" id="noticeToggle" type="button">펼치기</button>
       <button class="noticeedit" id="noticeEdit" type="button">수정</button>
     </div>
@@ -1172,9 +1172,37 @@ const roomNow = $('roomNow'), roomNowPin = $('roomNowPin');
 const cbarName = $('cbarName'), cbarMeta = $('cbarMeta');
 const app = $('app'), topbar = $('topbar'), backdrop = $('backdrop');
 
+/* v2273 슬림 아이콘 툴바용 인라인 SVG (Lucide 24 stroke 1.9) */
+const MICONS = {
+  pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H6a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
+  pinOff: '<path d="M12 17v5"/><path d="M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89"/><path d="m2 2 20 20"/><path d="M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11"/>',
+  up: '<path d="M12 19V5"/><path d="m5.5 11.5 6.5-6.5 6.5 6.5"/>',
+  down: '<path d="M12 5v14"/><path d="m5.5 10.5 6.5 6.5 6.5-6.5"/>',
+  check: '<path d="m5 11.5 4 4 8-8.5"/>',
+  doc: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h6"/>',
+  eraser: '<path d="m7 21-4.3-4.3a1.98 1.98 0 0 1 0-2.8l9.6-9.6a1.98 1.98 0 0 1 2.8 0l5.6 5.6a1.98 1.98 0 0 1 0 2.8L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/>',
+  trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>'
+};
+function mIco(name){
+  const w = document.createElement('span');
+  w.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + MICONS[name] + '</svg>';
+  return w.firstChild;
+}
+function editBtn(act, icon, short, full, cls, pressed){
+  const b = mk('button', 'ract' + (cls ? ' ' + cls : ''));
+  b.type = 'button'; b.dataset.act = act;
+  b.setAttribute('aria-label', full || short); b.title = full || short;
+  if (pressed != null) b.setAttribute('aria-pressed', String(pressed));
+  b.appendChild(mIco(icon));
+  b.appendChild(mk('span', 'ract-t', short));
+  return b;
+}
 function editPanel(r){
   const box = mk('div', 'redit');
-  const row1 = mk('div', 'rrow');
+  box.setAttribute('role', 'region');
+  box.setAttribute('aria-label', r.name + ' 대화방 관리');
+  /* 1줄: 이름 입력 + 저장 */
+  const row1 = mk('div', 'rrow mg-rename');
   const inp = document.createElement('input');
   inp.type = 'text'; inp.className = 'rinput'; inp.maxLength = 40;
   inp.value = (editDraft && editDraft.id === r.id) ? editDraft.text : r.name;
@@ -1184,30 +1212,29 @@ function editPanel(r){
     if (e.key === 'Enter'){ e.preventDefault(); saveName(r, inp.value); }
     else if (e.key === 'Escape'){ e.preventDefault(); editId = null; editDraft = null; renderSidebar(); }
   });
-  const save = mk('button', 'rbtn save', '저장');
+  const save = mk('button', 'rbtn save');
   save.type = 'button'; save.dataset.act = 'save';
+  save.setAttribute('aria-label', '이름 저장'); save.title = '이름 저장';
+  save.appendChild(mIco('check'));
+  save.appendChild(mk('span', '', '저장'));
   row1.appendChild(inp); row1.appendChild(save);
-
-  const row2 = mk('div', 'rrow');
-  const pin = mk('button', 'rbtn', r.pinned ? '📌 해제' : '📌 고정');
-  pin.type = 'button'; pin.dataset.act = 'pin';
-  const up = mk('button', 'rbtn', '↑'); up.type = 'button'; up.dataset.act = 'up'; up.setAttribute('aria-label', '위로 이동');
-  const down = mk('button', 'rbtn', '↓'); down.type = 'button'; down.dataset.act = 'down'; down.setAttribute('aria-label', '아래로 이동');
-  const done = mk('button', 'rbtn', '완료'); done.type = 'button'; done.dataset.act = 'done';
-  row2.appendChild(pin); row2.appendChild(up); row2.appendChild(down); row2.appendChild(done);
-  const row3 = mk('div', 'rrow');
-  const sum = mk('button', 'rbtn', '📄 요약하기');
-  sum.type = 'button'; sum.dataset.act = 'summary';
-  row3.appendChild(sum);
-  const clr = mk('button', 'rbtn', '🧹 대화 비우기');
-  clr.type = 'button'; clr.dataset.act = 'clear';
-  row3.appendChild(clr);
-  if (r.id !== MAIN_ID){
-    const del = mk('button', 'rbtn danger', '🗑 삭제');
-    del.type = 'button'; del.dataset.act = 'delete';
-    row3.appendChild(del);
-  }
-  box.appendChild(row1); box.appendChild(row2); box.appendChild(row3);
+  /* 2줄: 슬림 아이콘 액션 바 — 상태/순서 그룹 · 유틸/위험 그룹 분리 */
+  const bar = mk('div', 'ractbar');
+  bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', '대화방 관리 작업');
+  const g1 = mk('div', 'ractgrp');
+  g1.appendChild(editBtn('pin', r.pinned ? 'pinOff' : 'pin', r.pinned ? '해제' : '고정',
+    r.pinned ? '고정 해제' : '고정', r.pinned ? 'on' : '', r.pinned));
+  g1.appendChild(editBtn('up', 'up', '위', '위로 이동'));
+  g1.appendChild(editBtn('down', 'down', '아래', '아래로 이동'));
+  g1.appendChild(editBtn('done', 'check', '완료', '완료'));
+  const g2 = mk('div', 'ractgrp util');
+  g2.appendChild(editBtn('summary', 'doc', '요약', '대화 요약하기'));
+  g2.appendChild(editBtn('clear', 'eraser', '비우기', '대화 비우기', 'danger sep'));
+  if (r.id !== MAIN_ID) g2.appendChild(editBtn('delete', 'trash', '삭제', '대화방 삭제', 'danger'));
+  g1.style.flexGrow = String(g1.children.length);
+  g2.style.flexGrow = String(g2.children.length);
+  bar.appendChild(g1); bar.appendChild(g2);
+  box.appendChild(row1); box.appendChild(bar);
   return box;
 }
 let selMode=false; const selRooms=new Set();
@@ -1235,8 +1262,9 @@ function roomItem(r){
   open.type = 'button'; open.dataset.act = 'open';
   open.setAttribute('aria-current', r.id === cur ? 'true' : 'false');
   open.setAttribute('aria-label', r.name + ' 안건방 열기');
-  const pin = mk('span', 'rpinmark' + (r.pinned ? ' show' : ''), '📌');
+  const pin = mk('span', 'rpinmark' + (r.pinned ? ' show' : ''));
   pin.setAttribute('aria-hidden', 'true');
+  pin.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H6a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>';
   const main = mk('span', 'rmain');
   const nmline = mk('span', 'rnmline');
   nmline.appendChild(mk('b', 'rnm', r.name));
@@ -2001,7 +2029,7 @@ async function clearRoomNow(r){
 async function askClearRoom(r){
   if (!r) return;
   const ok = await openConfirm({
-    title: '🧹 대화 비우기',
+    title: '대화 비우기',
     body: '“' + r.name + '” 방의 대화 내용을 모두 비웁니다. 발언 횟수와 고정된 결론도 함께 초기화되며, 되돌릴 수 없습니다.'
       + (r.pending ? '\n진행 중인 답변 대기도 함께 취소합니다.' : ''),
     okLabel: '대화 비우기', danger: true
@@ -2036,7 +2064,7 @@ async function askDeleteRooms(targets){
   if (!list.length) return;
   const name = list.length === 1 ? ('“' + list[0].name + '” 대화방') : ('선택한 ' + list.length + '개 대화방');
   const ok = await openConfirm({
-    title: '🗑 대화방 삭제',
+    title: '대화방 삭제',
     body: name + '을 삭제할까요? 대화 내용도 함께 지워지며, 진행 중인 답변 대기는 서버에서도 취소됩니다. 되돌릴 수 없습니다.',
     okLabel: '삭제', danger: true
   });
@@ -3356,7 +3384,7 @@ function pushApiReady(){
 }
 async function ensurePushSubscription(){
   if (!token()) return null;
-  const reg = await navigator.serviceWorker.register('sw.js?v=2308');
+  const reg = await navigator.serviceWorker.register('sw.js?v=2309');
   await navigator.serviceWorker.ready;
   let sub = await reg.pushManager.getSubscription();
   const d = await api('/api/push/vapid-public-key');
@@ -3452,7 +3480,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('focus', clearBadge);
 
 /* 최신 배포 버전 배지 — GitHub main 최신 커밋(vNNNN · sha)을 읽어 상단에 항상 표시한다 */
-const APP_VERSION_FALLBACK = 'v2272';
+const APP_VERSION_FALLBACK = 'v2273';
 function setVersionBadge(label, when){
   document.querySelectorAll('.verpill').forEach(el => {
     el.textContent = label;

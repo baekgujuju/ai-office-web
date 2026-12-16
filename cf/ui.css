@@ -889,3 +889,148 @@ html[data-theme="dark"] .conclbar{
 .cfmodalrow{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
 .cfmodalrow .rbtn{flex:1 1 0;min-height:44px;font-size:13px}
 @media (prefers-reduced-motion: reduce){ .cfmodalbox{animation:none} }
+
+/* ================= v2273: 안건방 ⋯ 메뉴 슬림 리디자인 (Liquid Glass · Lucide 아이콘 · shadcn식 그룹 바) ================= */
+:root{
+  --mg-panel:linear-gradient(180deg,rgba(255,255,255,.97),rgba(243,245,255,.92));
+  --mg-line:rgba(15,20,45,.10);
+  --mg-hi:rgba(255,255,255,.96);
+  --mg-cell:rgba(15,20,45,.045);
+  --mg-cell-hover:rgba(109,92,252,.10);
+  --mg-cell-active:rgba(109,92,252,.18);
+  --mg-shadow:0 12px 28px -14px rgba(22,28,70,.38),0 1px 2px rgba(22,28,70,.08);
+  --notice-bg:linear-gradient(180deg,rgba(255,196,0,.17),rgba(255,196,0,.08));
+  --notice-ico:#a87300;
+  --notice-link:#3323c4;
+  --notice-link-bg:rgba(109,92,252,.14);
+  --notice-link-line:rgba(109,92,252,.36);
+}
+@media (prefers-color-scheme: dark){ html[data-theme="auto"]{
+  --mg-panel:linear-gradient(180deg,rgba(44,48,68,.94),rgba(24,27,40,.92));
+  --mg-line:rgba(255,255,255,.14);
+  --mg-hi:rgba(255,255,255,.16);
+  --mg-cell:rgba(255,255,255,.05);
+  --mg-cell-hover:rgba(154,140,255,.14);
+  --mg-cell-active:rgba(154,140,255,.24);
+  --mg-shadow:0 12px 30px -12px rgba(0,0,0,.66),0 1px 2px rgba(0,0,0,.4);
+  --notice-bg:linear-gradient(180deg,rgba(255,196,0,.13),rgba(255,196,0,.05));
+  --notice-ico:#ffd166;
+  --notice-link:#d3cbff;
+  --notice-link-bg:rgba(154,140,255,.20);
+  --notice-link-line:rgba(154,140,255,.48);
+}}
+html[data-theme="dark"]{
+  --mg-panel:linear-gradient(180deg,rgba(44,48,68,.94),rgba(24,27,40,.92));
+  --mg-line:rgba(255,255,255,.14);
+  --mg-hi:rgba(255,255,255,.16);
+  --mg-cell:rgba(255,255,255,.05);
+  --mg-cell-hover:rgba(154,140,255,.14);
+  --mg-cell-active:rgba(154,140,255,.24);
+  --mg-shadow:0 12px 30px -12px rgba(0,0,0,.66),0 1px 2px rgba(0,0,0,.4);
+  --notice-bg:linear-gradient(180deg,rgba(255,196,0,.13),rgba(255,196,0,.05));
+  --notice-ico:#ffd166;
+  --notice-link:#d3cbff;
+  --notice-link-bg:rgba(154,140,255,.20);
+  --notice-link-line:rgba(154,140,255,.48);
+}
+
+/* ⋯ 메뉴: 반투명 유리 패널 — 3줄(≈161px) → 2줄(≈100px) 컴팩트 */
+.redit{
+  position:relative;display:flex;flex-direction:column;gap:5px;
+  margin:1px 1px 7px;padding:6px 5px 5px;border-radius:15px;
+  background:var(--mg-panel);border:1px solid var(--mg-line);
+  box-shadow:var(--mg-shadow),inset 0 1px 0 var(--mg-hi);
+  -webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%);
+  animation:mgPanelIn .19s var(--ease-out,cubic-bezier(.16,1,.3,1));
+}
+@keyframes mgPanelIn{from{opacity:0;transform:translateY(-5px) scale(.98)}to{opacity:1;transform:none}}
+.redit .rrow{flex-wrap:nowrap;gap:5px;min-width:0}
+.redit .rrow.mg-rename{margin:0}
+.redit .rinput{
+  flex:1 1 auto;min-width:0;height:40px;min-height:40px;padding:0 10px;border-radius:11px;
+  font-size:13px;font-weight:700;background:rgba(127,127,127,.08);color:var(--text);
+  border:1px solid var(--line2);box-shadow:inset 0 1px 2px rgba(10,14,40,.06);
+}
+.redit .rinput:focus{background:var(--surface);border-color:rgba(120,140,255,.62);box-shadow:0 0 0 3px rgba(120,140,255,.18)}
+.redit .rbtn.save{
+  flex:none;display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  height:40px;min-height:40px;min-width:60px;padding:0 11px;border:0;border-radius:11px;
+  background:linear-gradient(180deg,#8173ff,#5d4bf3);color:#fff;
+  font-size:12px;font-weight:800;letter-spacing:-.2px;white-space:nowrap;
+  box-shadow:0 5px 12px -4px rgba(93,75,243,.55),inset 0 1px 0 rgba(255,255,255,.32);
+  transition:transform .12s var(--ease-out),filter .15s ease;
+}
+.redit .rbtn.save svg{width:14px;height:14px;flex:none}
+.redit .rbtn.save:active{transform:scale(.95);filter:brightness(.96)}
+
+/* 슬림 아이콘 액션 바: 상태·순서 4종 / 요약·위험 3종 분리 */
+.ractbar{display:flex;align-items:stretch;gap:3px;min-width:0}
+.ractgrp{
+  display:flex;flex:1 1 0;min-width:0;gap:0;overflow:hidden;
+  border-radius:11px;background:var(--mg-cell);border:1px solid var(--line);
+}
+.ract{
+  flex:1 1 0;min-width:0;height:40px;min-height:40px;padding:2px 0 1px;border:0;border-radius:9px;
+  background:transparent;color:var(--text);font-family:inherit;cursor:pointer;overflow:hidden;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  transition:transform .12s var(--ease-out),background .15s ease,color .15s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.ract svg{width:15px;height:15px;flex:none}
+.ract .ract-t{font-size:9px;font-weight:800;line-height:1;letter-spacing:-.3px;white-space:nowrap}
+.ract:active{transform:scale(.92);background:var(--mg-cell-active)}
+@media (hover:hover){ .ract:hover{background:var(--mg-cell-hover)} }
+.ract:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ract.on{color:var(--accent);background:var(--mg-cell-hover)}
+.ract.danger{color:var(--danger-ink)}
+.ract.danger:active{background:var(--danger-bg)}
+@media (hover:hover){ .ract.danger:hover{background:var(--danger-bg)} }
+.ract.sep{box-shadow:inset 1px 0 0 var(--line2);border-radius:0 9px 9px 0}
+@media (max-width:899px){
+  .sidebar{width:min(324px,86%)}
+  .redit{margin:1px 1px 7px;padding:6px 5px 5px}
+  .ractbar{gap:2px}
+}
+@media (max-width:400px){ .ract .ract-t{font-size:9.5px} }
+@media (prefers-reduced-motion: reduce){ .redit{animation:none} }
+
+/* 방 목록 핀 표시 · 고정 그룹 라벨: 이모지 → SVG */
+.rpinmark{display:inline-flex;align-items:center;justify-content:center;color:var(--accent)}
+.rpinmark svg{width:12px;height:12px}
+.glab-pin{display:inline-flex;align-items:center;gap:4px}
+.glab-pin svg{width:12px;height:12px;color:var(--accent)}
+
+/* 필수공지 바: 링크 대비 개선(다크/라이트 AA) · SVG 핀 · 슬림 유리 버튼 */
+.noticebar{gap:6px;padding:6px 12px;background:var(--notice-bg);align-items:center}
+.noticelab{display:inline-flex;align-items:center;gap:4px;flex:none;font-size:12px;font-weight:800;color:var(--text)}
+.noticelab svg{width:13px;height:13px;flex:none;color:var(--notice-ico)}
+.noticetext{font-size:12.5px;line-height:1.5;color:var(--text)}
+.noticetext a{
+  display:inline-flex;align-items:center;gap:3px;padding:1px 8px;margin:0 2px;border-radius:999px;
+  background:var(--notice-link-bg);border:1px solid var(--notice-link-line);color:var(--notice-link);
+  font-size:11.5px;font-weight:800;line-height:1.45;text-decoration:none;white-space:nowrap;
+  transition:transform .12s var(--ease-out),filter .15s ease;
+}
+.noticetext a::after{content:"\2197";font-size:10px;line-height:1}
+.noticetext a:active{transform:scale(.96)}
+@media (hover:hover){ .noticetext a:hover{filter:brightness(1.08)} }
+.noticeedit{
+  flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:0 10px;
+  border-radius:999px;border:1px solid var(--line2);background:var(--surface);color:var(--text);
+  font-family:inherit;font-size:11.5px;font-weight:800;white-space:nowrap;cursor:pointer;
+  box-shadow:inset 0 1px 0 var(--sheet-hi);
+  transition:transform .12s var(--ease-out),background .15s ease;
+}
+.noticeedit:active{transform:scale(.95)}
+@media (hover:hover){ .noticeedit:hover{background:var(--card-hi)} }
+
+/* 상단 '대화 비우기' 버튼: 이모지 → SVG · 유리 표면 · 위험 색은 누를 때만 */
+.clearbtn{
+  margin-left:auto;min-height:40px;padding:0 12px;gap:5px;border-radius:12px;
+  border:1px solid var(--line);background:rgba(127,127,127,.08);color:var(--text);
+  font-size:12px;font-weight:800;box-shadow:inset 0 1px 0 var(--sheet-hi);
+  transition:transform .12s var(--ease-out),background .16s ease,border-color .16s ease,color .16s ease;
+}
+.clearbtn svg{width:14px;height:14px;flex:none}
+.clearbtn:active{transform:scale(.96);background:var(--danger-bg);color:var(--danger-ink)}
+@media (hover:hover){ .clearbtn:hover{background:var(--danger-bg);border-color:rgba(229,72,77,.35);color:var(--danger-ink)} }
