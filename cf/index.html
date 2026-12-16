@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#f2f3f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0b0e" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="ui.css?v=2341">
+<link rel="stylesheet" href="ui.css?v=2342">
 <script src="config.js?v=4"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -61,9 +61,10 @@
       </div>
     </div>
     <div class="sfoot">
-      <a class="sfootbtn" id="sharedFolderBtn" href="https://drive.google.com/drive/mobile/folders/1zwdtgEoAf2nNKMk-gNrzKP-VSVekC32J" target="_blank" rel="noopener"><span class="sfootico">📁</span><span class="sfootlab">AI 에이전트 공유업무폴더</span><span class="sfootchev">›</span></a>
-      <button class="sfootbtn" id="pushBtn" type="button"><span class="sfootico">🔔</span><span class="sfootlab" id="pushLab">새 발언 알림 켜기</span><span class="sfootchev">›</span></button>
-      <button class="sfootbtn hidden" id="pushTestBtn" type="button"><span class="sfootico">🔔</span><span class="sfootlab">테스트 알림 보내기</span><span class="sfootchev">›</span></button>
+      <div class="sfootrow">
+        <a class="sfootbtn" id="sharedFolderBtn" href="https://drive.google.com/drive/mobile/folders/1zwdtgEoAf2nNKMk-gNrzKP-VSVekC32J" target="_blank" rel="noopener" title="AI 에이전트 공유업무폴더"><span class="sfootico">📁</span><span class="sfootlab">AI 에이전트 공유업무폴더</span></a>
+        <button class="sfootbtn" id="pushBtn" type="button" title="새 발언 알림"><span class="sfootico">🔔</span><span class="sfootlab" id="pushLab">새 발언 알림 켜기</span></button>
+      </div>
       <button class="sfootbtn primary" id="newRoomBtn" aria-expanded="false"><span class="sfootico">＋</span><span class="sfootlab">새 안건</span><span class="sfootchev">›</span></button>
       <div class="newrow hidden" id="newRow">
         <p class="invlab">누구랑 회의할까요?</p>
@@ -73,7 +74,6 @@
           <button class="applybtn" id="newRoomAdd">추가</button>
         </div>
       </div>
-      <div class="hintline">안건방 목록은 이 기기와 서버에 함께 저장됩니다</div>
     </div>
   </aside>
   <div class="backdrop" id="backdrop" aria-hidden="true"></div>
@@ -85,7 +85,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <button class="cname" id="cbarExpand" aria-expanded="false" aria-label="상단 메뉴 펼치기">
-        <b id="cbarName">전체 회의실</b><span class="verpill" id="cbarVer" title="최신 배포 버전">v2270</span><span id="cbarMeta">· 무제한</span>
+        <b id="cbarName">전체 회의실</b><span class="verpill" id="cbarVer" title="최신 배포 버전">v2271</span><span id="cbarMeta">· 무제한</span>
       </button>
       <button class="icon-btn cchev" id="cbarChev" aria-label="상단 메뉴 펼치기">
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 9 5.5 5.5L16.5 9"/></svg>
@@ -96,7 +96,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <div class="brandwrap">
-        <div class="brand"><span class="dot" id="liveDot"></span>AI 회의실<span class="demo-tag" id="liveTag">연결 중</span><span class="verpill" id="verPill" title="최신 배포 버전">v2270</span></div>
+        <div class="brand"><span class="dot" id="liveDot"></span>AI 회의실<span class="demo-tag" id="liveTag">연결 중</span><span class="verpill" id="verPill" title="최신 배포 버전">v2271</span></div>
         <div class="rnow"><span class="rnow-lab">안건</span><b id="roomNow">전체 회의실</b><span class="rpin hidden" id="roomNowPin" aria-hidden="true">📌</span></div>
       </div>
       <button class="icon-btn" id="themeBtn" aria-label="테마 바꾸기" title="테마: 자동">
@@ -128,7 +128,6 @@
       <div class="statuscard">
         <div class="srow">
           <span class="chip wait" id="stateChip"><i class="s"></i><span id="stateText">옹 발언 차례</span></span>
-          <button class="pushpill hidden" id="pushTestPill" type="button" title="알림·홈 화면 배지 테스트">🔔 테스트 알림</button>
           <button class="turncfgbtn" id="turnCfgBtn" type="button" aria-expanded="false" aria-controls="turnCfg" title="발언권 설정">
             <span class="tcb-ico" id="turnCfgIco" aria-hidden="true">∞</span>
             <span class="tcb-txt" id="turnCfgLabel">무제한</span>
@@ -3288,28 +3287,6 @@ async function enablePushFromBanner(){
     toast('알림 설정 실패: ' + (e.message || ''));
   }
 }
-async function testPushNotification(){
-  try{
-    if (!('Notification' in window) || Notification.permission !== 'granted'){
-      toast('먼저 알림을 허용해 주세요'); return;
-    }
-    let reg = null;
-    if ('serviceWorker' in navigator){
-      try{ reg = await navigator.serviceWorker.getRegistration(); }catch(e){ reg = null; }
-      if (!reg) reg = await navigator.serviceWorker.register('sw.js?v=2307');
-      await navigator.serviceWorker.ready;
-    }
-    try{ await ensurePushSubscription(); }catch(e){ /* 구독 재등록 실패해도 로컬 테스트는 진행 */ }
-    const title = 'AI 회의실 테스트 알림';
-    const opts = {body: '알림과 홈 화면 배지가 정상 작동합니다', icon: 'icon-v2-512.png', badge: 'icon-v2-512.png', tag: 'ai-office-test'};
-    if (reg && reg.showNotification) await reg.showNotification(title, opts);
-    else new Notification(title, opts);
-    try{ if (navigator.setAppBadge) await navigator.setAppBadge(1); }catch(e){}
-    toast('테스트 알림을 보냈습니다 · 홈 화면 배지에 1이 떠야 정상', 'ok');
-  }catch(e){
-    toast('테스트 알림 실패: ' + (e.message || ''));
-  }
-}
 function refreshPushBar(){
   const bar = $('pushBar'); if (!bar) return;
   bar.textContent = '';
@@ -3322,7 +3299,7 @@ function refreshPushBar(){
   }
   if (!('Notification' in window)) return;
   const perm = Notification.permission;
-  if (perm === 'granted') return;   // 켜짐 상태는 상단 '테스트 알림' 필로 보여준다
+  if (perm === 'granted') return;   // 켜짐 상태는 사이드바 알림 버튼이 '켜짐'으로 보여준다
   if (perm === 'denied'){
     bar.className = 'pushbar hint';
     bar.appendChild(mk('span', 'pb-note', '🔕 알림이 차단되어 있어요 · 아이폰 설정 › 알림 › AI 회의실에서 허용하세요'));
@@ -3355,13 +3332,8 @@ function refreshPushBtn(){
   } else {
     const pl = $('pushLab'); if (pl) pl.textContent = '새 발언 알림 켜기';
   }
-  const canTest = ('Notification' in window) && Notification.permission === 'granted';
-  const tb = $('pushTestBtn'); if (tb) tb.classList.toggle('hidden', !canTest);
-  const tp = $('pushTestPill'); if (tp) tp.classList.toggle('hidden', !canTest);
   refreshPushBar();
 }
-const pushTestBtnEl = $('pushTestBtn'); if (pushTestBtnEl) pushTestBtnEl.addEventListener('click', testPushNotification);
-const pushTestPillEl = $('pushTestPill'); if (pushTestPillEl) pushTestPillEl.addEventListener('click', testPushNotification);
 $('pushBtn').addEventListener('click', enablePushFromBanner);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible'){ clearBadge(); refreshPushBtn(); }
@@ -3369,7 +3341,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('focus', clearBadge);
 
 /* 최신 배포 버전 배지 — GitHub main 최신 커밋(vNNNN · sha)을 읽어 상단에 항상 표시한다 */
-const APP_VERSION_FALLBACK = 'v2270';
+const APP_VERSION_FALLBACK = 'v2271';
 function setVersionBadge(label, when){
   document.querySelectorAll('.verpill').forEach(el => {
     el.textContent = label;
@@ -3423,7 +3395,7 @@ window.__office = {
   setUnlimited: setUnlimited, isUnlimited: isUnlimited, setTurnCfgOpen: setTurnCfgOpen,
   setConclusionFrom: setConclusionFrom, applyConclusion: applyConclusion, clearConclusion: clearConclusion,
   computeAgentStates: computeAgentStates, renderAgentStatus: renderAgentStatus,
-  refreshPushBtn: refreshPushBtn, testPushNotification: testPushNotification,
+  refreshPushBtn: refreshPushBtn,
   pollNow: () => { pollFeed(false); pollReplies(); },
   roomsSync: syncRoomsFromServer, roomsData: roomsSyncData, syncRoomsNow: syncRoomsNow,
   uploadAttachments: uploadAttachments, attsFromFeed: attsFromFeed,

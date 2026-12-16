@@ -589,14 +589,6 @@ html[data-theme="dark"] .topbar.scrolled{box-shadow:inset 0 1px 0 var(--glasslin
 .turncfgbtn[aria-expanded="true"] .tcb-chev{transform:rotate(180deg)}
 .turncfgbtn.limited{color:var(--accent);border-color:rgba(109,92,252,.38);background:rgba(109,92,252,.10)}
 @media (hover:hover){ .turncfgbtn:hover{border-color:rgba(109,92,252,.45)} }
-/* 알림 테스트 필 (알림 허용 상태에서만) */
-.pushpill{
-  flex:none;display:inline-flex;align-items:center;min-height:34px;padding:0 10px;border-radius:999px;
-  border:1px solid rgba(109,92,252,.30);background:rgba(109,92,252,.10);color:var(--accent);
-  font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;
-  transition:transform .12s var(--ease-out), background .16s ease;
-}
-.pushpill:active{transform:scale(.96)}
 /* 푸시 유도 배너 (홈 화면 앱 · iOS 안내) */
 .pushbar{display:flex;align-items:center;gap:8px;margin-top:6px;min-width:0}
 .pushbar.enable .pb-enable{
@@ -754,7 +746,6 @@ html[data-theme="dark"] .conclbar{
   .concl-btn{padding:0 8px;font-size:11px}
   .concl-text{font-size:12px}
   .turncfgbtn{min-height:34px}
-  .pushpill{min-height:32px;padding:0 8px;font-size:10.5px}
 }
 @media (prefers-reduced-motion: reduce){
   .runread.pop,.toast .tick,.conclbar{animation:none!important}
@@ -832,14 +823,27 @@ html[data-theme="dark"] .conclbar{
 .rprev{font-size:11px;line-height:1.4}
 .redit-btn{width:44px;height:44px;align-self:center;font-size:19px}
 .rups{gap:4px}
-/* 사이드바 푸터 */
-.sfoot{padding:10px 12px calc(12px + env(safe-area-inset-bottom));gap:8px}
-.sfootbtn{min-height:46px;padding:0 12px 0 13px;border-radius:15px;gap:10px;font-size:13px;font-weight:800;letter-spacing:-.1px}
-.sfootbtn .sfootico{width:22px;text-align:center;font-size:17px}
-.sfootbtn .sfootlab{line-height:1.2}
-.sfootbtn.primary{background:linear-gradient(180deg,#7c6dff,#5b49f2);box-shadow:0 8px 20px rgba(91,73,242,.3),inset 0 1px 0 rgba(255,255,255,.3)}
-.sfootbtn.primary .sfootchev{opacity:.85}
-.sfoot .hintline{font-size:10.5px;margin-top:4px;line-height:1.4}
+/* 사이드바 푸터 — v2271 컴팩트: 보조 2개 2열 타일 · 새 안건 납쪽 · 안내문 없음 */
+.sfoot{padding:6px 10px calc(8px + env(safe-area-inset-bottom));gap:6px}
+.sfootrow{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:stretch}
+.sfootrow .sfootbtn{
+  flex-direction:column;justify-content:center;gap:3px;height:100%;min-height:48px;padding:6px 8px;border-radius:13px;
+  font-size:10.5px;font-weight:800;letter-spacing:-.2px;line-height:1.15;text-align:center;
+  word-break:keep-all;overflow-wrap:anywhere;
+}
+.sfootrow .sfootbtn .sfootico{width:auto;font-size:15px;line-height:1}
+.sfootrow .sfootbtn .sfootlab{flex:none;text-align:center;line-height:1.18}
+.sfoot .sfootbtn.primary{min-height:42px;padding:0 12px;border-radius:13px;gap:8px;font-size:12.5px}
+.sfoot .sfootbtn.primary{background:linear-gradient(180deg,#7c6dff,#5b49f2);box-shadow:0 6px 16px rgba(91,73,242,.26),inset 0 1px 0 rgba(255,255,255,.3)}
+.sfoot .sfootbtn.primary .sfootchev{opacity:.85}
+.sfoot .sfootbtn.primary .sfootico{width:18px;font-size:15px}
+.sfoot .newrow{margin-top:2px}
+@media (max-width:400px){
+  .sfoot{padding:6px 9px calc(6px + env(safe-area-inset-bottom));gap:5px}
+  .sfootrow{gap:5px}
+  .sfootrow .sfootbtn{min-height:46px;font-size:10px}
+  .sfoot .sfootbtn.primary{min-height:40px}
+}
 /* 새 안건 폼 */
 .newrow{gap:8px}
 .newrow .partchip{min-height:44px}
@@ -847,14 +851,12 @@ html[data-theme="dark"] .conclbar{
 /* 메인 채팅 터치 타깃 44px 보정 */
 .concl-btn{min-height:44px;padding:0 12px}
 .turncfgbtn{min-height:44px;padding:0 10px 0 11px}
-.pushpill{min-height:44px;padding:0 11px}
 .concl-tag{padding:4px 9px 4px 7px}
 .pleft:empty{display:none}
 @media (max-width:400px){
   .sidebar{width:min(304px,88%)}
   .conclbar{gap:5px;margin:8px 10px 0;padding:4px 5px 4px 9px}
   .concl-btn{padding:0 10px}
-  .pushpill{padding:0 9px}
 }
 
 /* ================= v2270: 대화 비우기 버튼 · 커스텀 확인 모달 ================= */
