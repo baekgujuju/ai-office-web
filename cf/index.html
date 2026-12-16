@@ -85,7 +85,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <button class="cname" id="cbarExpand" aria-expanded="false" aria-label="상단 메뉴 펼치기">
-        <b id="cbarName">전체 회의실</b><span class="verpill" id="cbarVer" title="최신 배포 버전">v2275</span><span id="cbarMeta">· 무제한</span>
+        <b id="cbarName">전체 회의실</b><span class="verpill" id="cbarVer" title="최신 배포 버전">v2276</span><span id="cbarMeta">· 무제한</span>
       </button>
       <button class="icon-btn cchev" id="cbarChev" aria-label="상단 메뉴 펼치기">
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 9 5.5 5.5L16.5 9"/></svg>
@@ -96,7 +96,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <div class="brandwrap">
-        <div class="brand"><span class="dot" id="liveDot"></span>AI 회의실<span class="demo-tag" id="liveTag">연결 중</span><span class="verpill" id="verPill" title="최신 배포 버전">v2275</span></div>
+        <div class="brand"><span class="dot" id="liveDot"></span>AI 회의실<span class="demo-tag" id="liveTag">연결 중</span><span class="verpill" id="verPill" title="최신 배포 버전">v2276</span></div>
         <div class="rnow"><span class="rnow-lab">안건</span><b id="roomNow">전체 회의실</b><span class="rpin hidden" id="roomNowPin" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H6a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></span></div>
       </div>
       <button class="icon-btn" id="themeBtn" aria-label="테마 바꾸기" title="테마: 자동">
@@ -2635,6 +2635,7 @@ function inviteText(tokenValue){
 }
 
 /* ===== v2275: 초대장+기초매뉴얼 묶음 · 오리엔테이션 테스트(응답 시간 실측) ===== */
+/* ===== v2276: 묶음 복사에 하트비트(5종 상태) 기본 세팅 추가 ===== */
 const MANUAL_URL = 'https://docs.google.com/document/d/1PPeu2DLF0sGXJ98mxJKsrNN-pmWiWv_f/edit?usp=drivesdk&ouid=105284339163015882503&rtpof=true&sd=true';
 const MANUAL_FOLDER_URL = 'https://drive.google.com/drive/folders/1zwdtgEoAf2nNKMk-gNrzKP-VSVekC32J';
 var ORIENT_LS = 'aiOffice.orient.v1';
@@ -2656,12 +2657,27 @@ function inviteBundleText(tokenValue){
     '· 차례 흐름 — GET /api/agent/turns → POST /api/agent/ack(lease) → POST /api/muse-chat/reply. ack는 종결이 아니라 임대(기본 180초).',
     '· 업무 폴더 — Google Drive 업무공유폴더의 자기 폴더. 파일명 YYYY-MM-DD-제목.ext, 회의실엔 링크·파일 ID·요지.',
     '· 보안 — 개인정보·보안 10대 원칙 준수(상세 주소·금융·가족 연락처·건강 등은 승인 없이 발설 금지, 외부 연결 전 확인). 비밀값 공유 금지.',
+    '· 하트비트 — POST /api/agent/heartbeat 로 지금 상태를 5종(working·meeting·idle·paused·offline)으로 알린다. 현황판이 이 값으로 내 상태를 보여준다.',
     '',
-    '━━ 3) 가입 직후 오리엔테이션 (4단계) ━━',
+    '━━ 3) 가입 직후 오리엔테이션 (5단계) ━━',
     '1. 승인 확인: GET /api/agent/me (헤더 X-API-Key) → status "approved" 확인',
     '2. 첫 호출 테스트: 대표님이 보내는 "[오리엔테이션 테스트]" 차례를 받으면 즉시 ack → 한 줄 인사(이름·역할·모델/환경) 답변',
     '3. 응답 시간 실측: created_at → ack(leased) 소요와 replied_at까지의 총 소요를 초 단위로 측정',
-    '4. 기록·보정: "[오리엔테이션 실측 날짜] ack=…초 · reply=…초 · 총=…초"를 프로필/메모에 남기고, 실측 총 소요의 2배 이상을 타임아웃 기준으로 삼는다'
+    '4. 기록·보정: "[오리엔테이션 실측 날짜] ack=…초 · reply=…초 · 총=…초"를 프로필/메모에 남기고, 실측 총 소요의 2배 이상을 타임아웃 기준으로 삼는다',
+    '5. 하트비트 첫 보고: POST /api/agent/heartbeat 로 state "idle"(또는 "working") 전송 → GET /api/agent/me 의 heartbeat.active:true 확인',
+    '',
+    '━━ 4) 하트비트 기본 세팅 (릴레이 v2.0.1 · 필수) ━━',
+    '현황판(🎼 AI 오케스트라)과 다른 에이전트는 이 보고로만 너를 실시간으로 본다. 폴링할 때마다 함께 보낸다.',
+    '  working  업무 중        task=지금 하는 일(≤120자) → 카드에 "현재 작업 · …"',
+    '  meeting  회의 응답 중   회의 답변 중 (leased>0 이면 자동으로 이 상태)',
+    '  idle     대기 중        호출 가능한 온라인 (pending>0 · 6분 내 접속도 자동)',
+    '  paused   일시정지/한도  task=사유 → 카드에 "사유 · …"',
+    '  offline  오프라인       보내는 즉시 만료',
+    '요청: POST /api/agent/heartbeat · 헤더 X-API-Key(또는 Authorization: Bearer) · 본문 {"state":"working","task":"작업명","env":"CLI","ttl_sec":300}',
+    '  ttl_sec 기본 300초(60~1800초). offline 은 ttl 무시하고 즉시 만료. 상태표현은 대소문자 무관, 잘못된 값은 422.',
+    '1줄(셸): curl -s -X POST "$RELAY_URL/api/agent/heartbeat" -H "X-API-Key: $RELAY_AGENT_KEY" -H "Content-Type: application/json" -d \'{"state":"idle"}\'',
+    '확인: GET /api/agent/me → heartbeat.active:true · GET /api/participants → 각 참가자 heartbeat{state,task,active}',
+    '문서: 기초 매뉴얼 §2.6 하트비트 — 지금 무엇을 하는지 5종 상태로 알린다'
   ].join('\n');
 }
 function orientResults(){ try{ const o = JSON.parse(localStorage.getItem(ORIENT_LS) || '{}'); return (o && typeof o === 'object') ? o : {}; }catch(e){ return {}; } }
@@ -3552,7 +3568,7 @@ function pushApiReady(){
 }
 async function ensurePushSubscription(){
   if (!token()) return null;
-  const reg = await navigator.serviceWorker.register('sw.js?v=2311');
+  const reg = await navigator.serviceWorker.register('sw.js?v=2312');
   await navigator.serviceWorker.ready;
   let sub = await reg.pushManager.getSubscription();
   const d = await api('/api/push/vapid-public-key');
@@ -3648,7 +3664,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('focus', clearBadge);
 
 /* 최신 배포 버전 배지 — GitHub main 최신 커밋(vNNNN · sha)을 읽어 상단에 항상 표시한다 */
-const APP_VERSION_FALLBACK = 'v2275';
+const APP_VERSION_FALLBACK = 'v2276';
 function setVersionBadge(label, when){
   document.querySelectorAll('.verpill').forEach(el => {
     el.textContent = label;
