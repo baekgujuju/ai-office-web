@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#f2f3f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0b0e" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="ui.css?v=2340">
+<link rel="stylesheet" href="ui.css?v=2341">
 <script src="config.js?v=4"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -85,7 +85,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <button class="cname" id="cbarExpand" aria-expanded="false" aria-label="상단 메뉴 펼치기">
-        <b id="cbarName">전체 회의실</b><span class="verpill" id="cbarVer" title="최신 배포 버전">v2269</span><span id="cbarMeta">· 무제한</span>
+        <b id="cbarName">전체 회의실</b><span class="verpill" id="cbarVer" title="최신 배포 버전">v2270</span><span id="cbarMeta">· 무제한</span>
       </button>
       <button class="icon-btn cchev" id="cbarChev" aria-label="상단 메뉴 펼치기">
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 9 5.5 5.5L16.5 9"/></svg>
@@ -96,7 +96,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <div class="brandwrap">
-        <div class="brand"><span class="dot" id="liveDot"></span>AI 회의실<span class="demo-tag" id="liveTag">연결 중</span><span class="verpill" id="verPill" title="최신 배포 버전">v2269</span></div>
+        <div class="brand"><span class="dot" id="liveDot"></span>AI 회의실<span class="demo-tag" id="liveTag">연결 중</span><span class="verpill" id="verPill" title="최신 배포 버전">v2270</span></div>
         <div class="rnow"><span class="rnow-lab">안건</span><b id="roomNow">전체 회의실</b><span class="rpin hidden" id="roomNowPin" aria-hidden="true">📌</span></div>
       </div>
       <button class="icon-btn" id="themeBtn" aria-label="테마 바꾸기" title="테마: 자동">
@@ -167,6 +167,7 @@
         <div class="progressrow">
           <span class="pnum" id="pText">발언 0<span class="of"> · 무제한</span></span>
           <span class="pleft" id="pLeft">제한 없음</span>
+          <button class="clearbtn" id="clearMeet" type="button" title="이 방의 대화 내용을 비웁니다">🧹 대화 비우기</button>
           <button class="endbtn" id="endMeet" type="button">회의 종료</button>
         </div>
         <div class="partrow">
@@ -273,6 +274,18 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<!-- 커스텀 확인 모달 (confirm() 미사용) -->
+<div class="cfmodal hidden" id="cfModal" role="dialog" aria-modal="true" aria-labelledby="cfTitle" aria-describedby="cfBody">
+  <div class="cfmodalbox">
+    <b class="cfmodaltitle" id="cfTitle">확인</b>
+    <p class="cfmodalbody" id="cfBody"></p>
+    <div class="cfmodalrow">
+      <button type="button" class="rbtn" id="cfCancel">취소</button>
+      <button type="button" class="rbtn danger" id="cfOk">확인</button>
+    </div>
+  </div>
+</div>
+
 <script>
 (function(){
 "use strict";
@@ -339,6 +352,9 @@ let rooms = [];
 let cur = null;
 let dmAgent = 'muse';
 let sentMap = {};          // meeting_id → roomId | '__dm__'
+let tombstones = {};       // 삭제한 방 id → 삭제 시각(ms): 서버·다른 기기에서 유령 방으로 되살아나지 않게
+let droppedMids = {};      // 삭제한 방에 속했던 meeting_id → 시각(ms): 옛 피드가 메인방으로 흘러들지 않게
+let lastSyncAt = 0;        // 마지막 rooms-sync updated_at(초)
 let roomPending = [];      // {room, text, at, bound}
 let dmPending = [];        // {room, agent, at, bound}
 const ignoredMeetings = new Set();
@@ -382,7 +398,7 @@ function roomData(r){
 }
 function writeState(){
   try{
-    localStorage.setItem(LS_ROOMS, JSON.stringify({v: 1, cur: cur, rooms: rooms.map(roomData)}));
+    localStorage.setItem(LS_ROOMS, JSON.stringify({v: 1, cur: cur, rooms: rooms.map(roomData), tombstones: tombstones, droppedMids: droppedMids}));
     localStorage.setItem(LS_SENT, JSON.stringify(sentMap));
     localStorage.setItem(LS_LAST, cur || '');
     scheduleRoomsSync();
@@ -394,7 +410,7 @@ function writeState(){
         msgs: r.msgs.slice(-30).map(strip),
         dmMsgs: Object.fromEntries(Object.entries(r.dmMsgs || {}).map(([k, v]) => [k, (v || []).slice(-30).map(strip)]))
       });
-      localStorage.setItem(LS_ROOMS, JSON.stringify({v: 1, cur: cur, rooms: rooms.map(slim)}));
+      localStorage.setItem(LS_ROOMS, JSON.stringify({v: 1, cur: cur, rooms: rooms.map(slim), tombstones: tombstones, droppedMids: droppedMids}));
     }catch(_){}
   }
 }
@@ -418,12 +434,31 @@ function leanAtts(atts){
 }
 function roomsSyncData(){
   const strip = m => Object.assign({}, m, {atts: leanAtts(m.atts)});
-  return {v: 1, cur: cur, sentMap: sentMap, rooms: rooms.map(r => {
+  return {v: 1, cur: cur, sentMap: sentMap, tombstones: tombstones, droppedMids: droppedMids, rooms: rooms.map(r => {
     const d = roomData(r);
     d.msgs = d.msgs.map(strip);
     Object.keys(d.dmMsgs).forEach(k => { d.dmMsgs[k] = d.dmMsgs[k].map(strip); });
     return d;
   })};
+}
+function nextSyncAt(){
+  /* 서버 rooms-sync는 updated_at이 더 크거나 같으면 거절한다 — 항상 직전보다 크게 보낸다 */
+  const now = Date.now() / 1000;
+  const t = now > lastSyncAt ? now : lastSyncAt + 0.002;
+  lastSyncAt = t;
+  return t;
+}
+async function postRoomsSync(data, updatedAt){
+  let r = await api('/api/rooms-sync', {method: 'POST',
+    body: JSON.stringify({data: data, updated_at: updatedAt})});
+  if (r && r.ok === false && r.sync && Number(r.sync.updated_at || 0) > 0){
+    /* 다른 기기가 더 새로운 시각으로 저장해 둔 경우: 시각을 올려 한 번 더 보낸다 */
+    updatedAt = Math.max(updatedAt, normAt(r.sync.updated_at) + 0.002);
+    lastSyncAt = Math.max(lastSyncAt, updatedAt);
+    r = await api('/api/rooms-sync', {method: 'POST',
+      body: JSON.stringify({data: data, updated_at: updatedAt})});
+  }
+  return {r: r, updatedAt: updatedAt};
 }
 function scheduleRoomsSync(){
   if (!token() || !booted || suppressSync) return;
@@ -433,15 +468,29 @@ function scheduleRoomsSync(){
       const data = roomsSyncData();
       const hash = JSON.stringify(data);
       if (hash === lastSyncHash) return;
-      const updatedAt = Date.now() / 1000;
-      const r = await api('/api/rooms-sync', {method: 'POST',
-        body: JSON.stringify({data: data, updated_at: updatedAt})});
-      if (r.ok){
+      const res = await postRoomsSync(data, nextSyncAt());
+      if (res.r && res.r.ok !== false){
         lastSyncHash = hash;
-        try{ localStorage.setItem(LS_SYNC_AT, String(updatedAt)); }catch(e){}
+        try{ localStorage.setItem(LS_SYNC_AT, String(res.updatedAt)); }catch(e){}
       }
     }catch(e){ /* 동기화 실패는 다음 저장 때 재시도 */ }
   }, 2000);
+}
+/* 대화 비우기·방 삭제처럼 즉시 서버에 반영해야 하는 변경을 디바운스 없이 올린다 */
+async function syncRoomsNow(){
+  if (!token() || !booted || suppressSync) return false;
+  clearTimeout(syncTimer); syncTimer = null;
+  try{
+    const data = roomsSyncData();
+    const hash = JSON.stringify(data);
+    const res = await postRoomsSync(data, nextSyncAt());
+    if (res.r && res.r.ok !== false){
+      lastSyncHash = hash;
+      try{ localStorage.setItem(LS_SYNC_AT, String(res.updatedAt)); }catch(e){}
+      return true;
+    }
+    return false;
+  }catch(e){ return false; }
 }
 async function syncRoomsFromServer(){
   if (!token()) return 0;
@@ -453,8 +502,21 @@ async function syncRoomsFromServer(){
     if (root.updatedAt && localAt && normAt(root.updatedAt) <= localAt) return 0;
     suppressSync = true;
     const changed = mergeRoomsData(root.data);
-    if (root.data.sentMap && typeof root.data.sentMap === 'object')
-      sentMap = Object.assign({}, root.data.sentMap, sentMap);
+    if (root.data.sentMap && typeof root.data.sentMap === 'object'){
+      /* 삭제된 방·회의의 옛 매핑은 되살리지 않는다 */
+      const merged = Object.assign({}, sentMap);
+      Object.keys(root.data.sentMap).forEach(mid => {
+        if (droppedMids[mid]) return;
+        const dest = root.data.sentMap[mid];
+        if (dest && dest !== '__dm__' && tombstones[dest]) return;
+        if (!(mid in merged)) merged[mid] = dest;
+      });
+      sentMap = merged;
+    }
+    Object.keys(sentMap).forEach(mid => {
+      const dest = sentMap[mid];
+      if (droppedMids[mid] || (dest && dest !== '__dm__' && tombstones[dest])) delete sentMap[mid];
+    });
     if (changed){
       if (ready && act()) mountRoom(cur);
       lastSyncHash = '';
@@ -462,7 +524,11 @@ async function syncRoomsFromServer(){
     writeState();
     suppressSync = false;
     if (changed) scheduleRoomsSync();
-    if (root.updatedAt) try{ localStorage.setItem(LS_SYNC_AT, String(root.updatedAt)); }catch(e){}
+    if (root.updatedAt){
+      const upAt = normAt(root.updatedAt);
+      lastSyncAt = Math.max(lastSyncAt, upAt);
+      try{ localStorage.setItem(LS_SYNC_AT, String(root.updatedAt)); }catch(e){}
+    }
     return changed;
   }catch(e){ suppressSync = false; return 0; }
 }
@@ -508,10 +574,29 @@ function mergeMsgList(base, extra){
 function mergeRoomsData(remote){
   /* 서버본과 이 기기본을 방 id 기준으로 병합한다.
      - 대화는 양쪽에만 있는 말풍선을 모두 남긴다(로컬 저장 유실 방지)
-     - 방 상태(이름·핀·발언권·종료)는 더 최근에 바뀐 쪽(upd)을 따른다 */
+     - 방 상태(이름·핀·발언권·종료)는 더 최근에 바뀐 쪽(upd)을 따른다
+     - 삭제한 방(tombstones)·회의(droppedMids)는 어느 쪽에서 와도 되살리지 않는다 */
   let changed = 0;
+  if (remote.tombstones && typeof remote.tombstones === 'object'){
+    Object.keys(remote.tombstones).forEach(id => {
+      if (!id || id === MAIN_ID) return;
+      const t = Number(remote.tombstones[id] || 0);
+      if (t > Number(tombstones[id] || 0)){ tombstones[id] = t; changed++; }
+    });
+  }
+  if (remote.droppedMids && typeof remote.droppedMids === 'object'){
+    Object.keys(remote.droppedMids).forEach(mid => {
+      const t = Number(remote.droppedMids[mid] || 0);
+      if (t > Number(droppedMids[mid] || 0)){ droppedMids[mid] = t; changed++; }
+    });
+  }
+  for (let i = rooms.length - 1; i >= 0; i--){
+    const rr = rooms[i];
+    if (rr.id !== MAIN_ID && tombstones[rr.id]){ removeRoomLocal(rr, tombstones[rr.id]); changed++; }
+  }
   (remote.rooms || []).forEach(rr => {
     if (!rr || !rr.id) return;
+    if (rr.id !== MAIN_ID && tombstones[rr.id]) return;
     const local = roomOf(rr.id);
     if (!local){
       const n = Object.assign(newRoomObj(rr.name || '새 안건', rr.id), rr, {
@@ -531,9 +616,14 @@ function mergeRoomsData(remote){
     const beforeSig = JSON.stringify(local.msgs);
     const rClear = Number(rr.clearedAt || 0), lClear = Number(local.clearedAt || 0);
     if (rClear > lClear){
-      /* 다른 기기에서 비운 방: 옛 말풍선을 합집합으로 되살리지 않는다 */
+      /* 다른 기기에서 비운 방: 옛 말풍선을 합집합으로 되살리지 않고 비운 상태를 그대로 따른다 */
       local.msgs = (rr.msgs || []).slice();
       local.clearedAt = rClear;
+      local.spoken = rr.spoken || 0;
+      local.counts = rr.counts || {muse: 0, pickle: 0};
+      local.conclusion = rr.conclusion || null;
+      local.ended = !!rr.ended;
+      local.ctxWarned = !!rr.ctxWarned;
     }else if (lClear > rClear){
       /* 이 기기에서 비운 뒤의 서버 옛본은 무시한다 */
       local.msgs = local.msgs.slice();
@@ -593,11 +683,56 @@ function applyRoomsData(data){
   }
   return had;
 }
+function pruneTombstones(){
+  const now = Date.now();
+  Object.keys(tombstones).forEach(id => {
+    if (now - Number(tombstones[id] || 0) > 90 * 86400000) delete tombstones[id];
+  });
+  Object.keys(droppedMids).forEach(mid => {
+    if (now - Number(droppedMids[mid] || 0) > 7 * 86400000) delete droppedMids[mid];
+  });
+}
+function roomMidSet(r){
+  const out = new Set();
+  if (!r) return out;
+  Object.keys(sentMap).forEach(mid => { if (sentMap[mid] === r.id) out.add(mid); });
+  if (r.meetId) out.add(r.meetId);
+  return out;
+}
+function removeRoomLocal(r, ts){
+  if (!r) return;
+  const when = ts || Date.now();
+  roomMidSet(r).forEach(mid => { delete sentMap[mid]; droppedMids[mid] = when; });
+  roomPending = roomPending.filter(p => p.room !== r.id);
+  dmPending = dmPending.filter(p => p.room !== r.id);
+  selRooms.delete(r.id);
+  const i = rooms.indexOf(r);
+  if (i >= 0) rooms.splice(i, 1);
+  if (cur === r.id) cur = MAIN_ID;
+}
+function applyRoomTombstones(){
+  let changed = false;
+  for (let i = rooms.length - 1; i >= 0; i--){
+    const rr = rooms[i];
+    if (rr.id !== MAIN_ID && tombstones[rr.id]){ removeRoomLocal(rr, tombstones[rr.id]); changed = true; }
+  }
+  Object.keys(sentMap).forEach(mid => {
+    const dest = sentMap[mid];
+    if (droppedMids[mid] || (dest && dest !== '__dm__' && tombstones[dest])) delete sentMap[mid];
+  });
+  return changed;
+}
 function loadState(){
   let data = null;
   try{ data = JSON.parse(localStorage.getItem(LS_ROOMS) || 'null'); }catch(e){ data = null; }
   try{ sentMap = JSON.parse(localStorage.getItem(LS_SENT) || '{}') || {}; }catch(e){ sentMap = {}; }
-  const had = applyRoomsData(data);
+  if (data && data.tombstones && typeof data.tombstones === 'object')
+    tombstones = Object.assign({}, data.tombstones, tombstones);
+  if (data && data.droppedMids && typeof data.droppedMids === 'object')
+    droppedMids = Object.assign({}, data.droppedMids, droppedMids);
+  let had = applyRoomsData(data);
+  if (applyRoomTombstones()) had = true;
+  pruneTombstones();
   return had;
 }
 
@@ -1007,14 +1142,19 @@ function editPanel(r){
   const down = mk('button', 'rbtn', '↓'); down.type = 'button'; down.dataset.act = 'down'; down.setAttribute('aria-label', '아래로 이동');
   const done = mk('button', 'rbtn', '완료'); done.type = 'button'; done.dataset.act = 'done';
   row2.appendChild(pin); row2.appendChild(up); row2.appendChild(down); row2.appendChild(done);
+  const row3 = mk('div', 'rrow');
   const sum = mk('button', 'rbtn', '📄 요약하기');
   sum.type = 'button'; sum.dataset.act = 'summary';
-  row2.appendChild(sum);
-  const del = mk('button', 'rbtn danger',
-    r.id === MAIN_ID ? '🗑 대화 비우기' : '🗑 삭제');
-  del.type = 'button'; del.dataset.act = 'delete';
-  row2.appendChild(del);
-  box.appendChild(row1); box.appendChild(row2);
+  row3.appendChild(sum);
+  const clr = mk('button', 'rbtn', '🧹 대화 비우기');
+  clr.type = 'button'; clr.dataset.act = 'clear';
+  row3.appendChild(clr);
+  if (r.id !== MAIN_ID){
+    const del = mk('button', 'rbtn danger', '🗑 삭제');
+    del.type = 'button'; del.dataset.act = 'delete';
+    row3.appendChild(del);
+  }
+  box.appendChild(row1); box.appendChild(row2); box.appendChild(row3);
   return box;
 }
 let selMode=false; const selRooms=new Set();
@@ -1069,7 +1209,12 @@ function roomItem(r){
 
 document.addEventListener('click', e=>{
   if(e.target.id==='selModeBtn'){ selMode=!selMode; if(!selMode) selRooms.clear(); renderSidebar(); }
-  if(e.target.id==='selDel'){ if(!selRooms.size) return; if(!confirm(selRooms.size+'개 방을 삭제할까요?')) return; rooms=rooms.filter(r=>!selRooms.has(r.id)); selRooms.clear(); if(!roomOf(cur)) cur=MAIN_ID; renderSidebar(); saveState(); mountRoom(cur); toast('선택한 방을 삭제했습니다'); }
+  if(e.target.id==='selDel'){
+    if(!selRooms.size) return;
+    const targets = [...selRooms].map(id => roomOf(id)).filter(r => r && r.id !== MAIN_ID);
+    if (!targets.length) return;
+    askDeleteRooms(targets);
+  }
   if(e.target.id==='selSum'){ const md=[...selRooms].map(id=>roomOf(id)).filter(Boolean).map(roomSummaryMd).join('\n\n---\n\n'); if(!md) return; const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([md],{type:'text/markdown'})); a.download='회의실-선택요약.md'; a.click(); toast('선택한 ' + selRooms.size + '개 방의 요약을 받았습니다', 'ok'); }
 });
 function updateSelBar(){
@@ -1185,21 +1330,13 @@ sList.addEventListener('click', e => {
     requestAnimationFrame(() => { chatRoom.scrollTop = chatRoom.scrollHeight; });
     return;
   }
+  if (a === 'clear'){ askClearRoom(r); return; }
   if (a === 'delete'){
-    if (r.id === MAIN_ID){
-      if (!confirm('전체 회의실 대화를 모두 비울까요? 방은 남고 대화 내용만 지워집니다.')) return;
-      r.msgs = []; r.spoken = 0; r.counts = {}; r.ended = false; r.clearedAt = Date.now();
-      r.pending = false; r.ctxWarned = false; r.upd = Date.now();
-      editId = null; editDraft = null;
-      mountRoom(MAIN_ID); renderSidebar(); saveState();
-      return;
-    }
-    if (!confirm('"' + r.name + '" 대화방을 삭제할까요? 대화 내용도 함께 지워집니다.')) return;
+    if (r.id === MAIN_ID){ askClearRoom(r); return; }
     const wasCur = r.id === cur;
-    rooms.splice(rooms.indexOf(r), 1);
     editId = null; editDraft = null;
-    if (wasCur){ closeDrawer(); mountRoom(MAIN_ID); }
-    renderSidebar(); saveState();
+    if (wasCur) closeDrawer();
+    askDeleteRooms([r]);
     return;
   }
 });
@@ -1724,6 +1861,135 @@ function cancelOnServer(r){
       body: JSON.stringify({meeting_id: r.meetId})}).catch(() => {});
   }
 }
+
+/* ================= 커스텀 확인 모달 (confirm() 미사용) ================= */
+let cfResolve = null;
+function openConfirm(opts){
+  opts = opts || {};
+  return new Promise(resolve => {
+    const modal = $('cfModal');
+    if (!modal){ resolve(false); return; }
+    $('cfTitle').textContent = opts.title || '확인';
+    $('cfBody').textContent = opts.body || '';
+    const ok = $('cfOk'), cancel = $('cfCancel');
+    ok.textContent = opts.okLabel || '확인';
+    ok.classList.toggle('danger', opts.danger !== false);
+    cancel.textContent = opts.cancelLabel || '취소';
+    modal.classList.remove('hidden');
+    cfResolve = resolve;
+    setTimeout(() => { try{ cancel.focus(); }catch(e){} }, 20);
+  });
+}
+function settleConfirm(ok){
+  const modal = $('cfModal');
+  if (modal) modal.classList.add('hidden');
+  const r = cfResolve; cfResolve = null;
+  if (r) r(!!ok);
+}
+(function initConfirmModal(){
+  const modal = $('cfModal'); if (!modal) return;
+  $('cfOk').addEventListener('click', () => settleConfirm(true));
+  $('cfCancel').addEventListener('click', () => settleConfirm(false));
+  modal.addEventListener('click', e => { if (e.target === modal) settleConfirm(false); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !modal.classList.contains('hidden')) settleConfirm(false);
+  });
+})();
+
+/* ================= 대화 비우기 · 방 삭제 서버 연동 ================= */
+function pendingMidSet(){
+  const set = new Set();
+  (feedSnapshot.items || []).forEach(it => {
+    if (it && it.meeting_id && it.status === 'pending') set.add(it.meeting_id);
+  });
+  return set;
+}
+function pendingMidList(r){
+  const pend = pendingMidSet();
+  const out = new Set();
+  Object.keys(sentMap).forEach(mid => {
+    if (sentMap[mid] === r.id && pend.has(mid)) out.add(mid);
+  });
+  /* 방금 보낸 뒤 피드에 아직 잡히지 않은 이 방의 대기 턴도 취소 대상 */
+  if (r.meetId && r.pending) out.add(r.meetId);
+  return [...out].filter(Boolean);
+}
+function cancelMeetings(ids){
+  const uniq = [...new Set((ids || []).filter(Boolean))];
+  uniq.forEach(mid => ignoredMeetings.add(mid));
+  return Promise.all(uniq.map(mid => api('/api/muse-chat/cancel', {method: 'POST',
+    body: JSON.stringify({meeting_id: mid})}).catch(() => {})));
+}
+async function clearRoomNow(r){
+  if (!r) return false;
+  const cancelIds = pendingMidList(r);
+  if (r.meetId) ignoredMeetings.add(r.meetId);
+  cancelMeetings(cancelIds);
+  r.msgs = [];
+  r.spoken = 0;
+  r.counts = {muse: 0, pickle: 0};
+  r.conclusion = null;
+  r.ended = false;
+  r.pending = false; r.nextOnServer = null; r.pendingWho = null;
+  r.meetId = null; r.ctxWarned = false; r.unread = 0; r.unseen = 0;
+  r.clearedAt = Date.now();
+  r.upd = r.clearedAt;
+  cancelTyping(r);
+  roomPending = roomPending.filter(p => p.room !== r.id);
+  dmPending = dmPending.filter(p => p.room !== r.id);
+  editId = null; editDraft = null;
+  if (r.id === cur) mountRoom(cur); else renderSidebar();
+  renderConclusion();
+  writeState();
+  toast('대화를 비웠습니다', 'ok');
+  await syncRoomsNow();
+  return true;
+}
+async function askClearRoom(r){
+  if (!r) return;
+  const ok = await openConfirm({
+    title: '🧹 대화 비우기',
+    body: '“' + r.name + '” 방의 대화 내용을 모두 비웁니다. 발언 횟수와 고정된 결론도 함께 초기화되며, 되돌릴 수 없습니다.'
+      + (r.pending ? '\n진행 중인 답변 대기도 함께 취소합니다.' : ''),
+    okLabel: '대화 비우기', danger: true
+  });
+  if (!ok) return;
+  await clearRoomNow(r);
+}
+async function deleteRoomsNow(targets){
+  const list = (targets || []).filter(r => r && r.id !== MAIN_ID);
+  if (!list.length) return false;
+  const cancelIds = [];
+  list.forEach(r => pendingMidList(r).forEach(mid => cancelIds.push(mid)));
+  const cancelP = cancelMeetings(cancelIds);
+  const ts = Date.now();
+  list.forEach(r => {
+    tombstones[r.id] = ts;
+    removeRoomLocal(r, ts);
+  });
+  editId = null; editDraft = null;
+  selRooms.clear();
+  if (!roomOf(cur)) cur = MAIN_ID;
+  renderSidebar();
+  mountRoom(cur);
+  writeState();
+  toast(list.length > 1 ? ('선택한 ' + list.length + '개 방을 삭제했습니다')
+                        : ('“' + list[0].name + '” 방을 삭제했습니다'), 'ok');
+  await Promise.all([syncRoomsNow(), cancelP]);
+  return true;
+}
+async function askDeleteRooms(targets){
+  const list = (targets || []).filter(r => r && r.id !== MAIN_ID);
+  if (!list.length) return;
+  const name = list.length === 1 ? ('“' + list[0].name + '” 대화방') : ('선택한 ' + list.length + '개 대화방');
+  const ok = await openConfirm({
+    title: '🗑 대화방 삭제',
+    body: name + '을 삭제할까요? 대화 내용도 함께 지워지며, 진행 중인 답변 대기는 서버에서도 취소됩니다. 되돌릴 수 없습니다.',
+    okLabel: '삭제', danger: true
+  });
+  if (!ok) return;
+  await deleteRoomsNow(list);
+}
 function endMeeting(via){
   const r = act(); if (!r || r.ended) return;
   const unl = isUnlimited(r);
@@ -1811,6 +2077,8 @@ turnInput.addEventListener('keydown', e => {
   else if (e.key === 'Escape'){ e.preventDefault(); closeCustom(); }
 });
 endMeet.addEventListener('click', () => endMeeting('button'));
+const clearMeetBtn = $('clearMeet');
+if (clearMeetBtn) clearMeetBtn.addEventListener('click', () => askClearRoom(act()));
 turnCfgBtn.addEventListener('click', () => setTurnCfgOpen(!turnCfgOpen));
 turnUnlimited.addEventListener('change', () => setUnlimited(turnUnlimited.checked));
 
@@ -2330,6 +2598,9 @@ function matchRoomPending(q){
 }
 function ingestMeeting(r, mid, list, initial){
   if (ignoredMeetings.has(mid)) return 0;
+  const cut = Number(r.clearedAt || 0);
+  const atOf = it => new Date((it && it.created_at) || 0).getTime();
+  if (cut && !list.some(it => atOf(it) >= cut)) return 0;   /* 비우기 이전 항목은 다시 채우지 않는다 */
   const max = list[0].max_turns || list.length;
   /* 에이전트 호출 공지는 대표님 말씀이 아니다: 전문 말풍선을 숨기고 한 줄로만 남긴다 */
   const isAnnounce = list.some(it => it.topic === '공지' || String(it.message || '').startsWith('[공지]'));
@@ -2348,7 +2619,8 @@ function ingestMeeting(r, mid, list, initial){
     return added + (before !== r.msgs.length ? 1 : 0);
   }
   let added = 0;
-  list.forEach(it => {
+  const fresh = cut ? list.filter(it => atOf(it) >= cut) : list;
+  fresh.forEach(it => {
     if (bySource(it) === null) return;
     const sp = agentOf(it.source);
     if (it.turn_index === 1 && it.origin !== 'agent'){
@@ -2378,8 +2650,8 @@ function ingestMeeting(r, mid, list, initial){
         atts: attsFromFeed(it.attachments)})) added++;
     }
   });
-  const created = new Date(list[0].created_at || 0).getTime();
-  const pendList = list.filter(it => it.status === 'pending' && bySource(it) !== null)
+  const created = atOf(fresh[0] || list[0]);
+  const pendList = fresh.filter(it => it.status === 'pending' && bySource(it) !== null)
                    .sort((a, b) => (a.turn_index || 1) - (b.turn_index || 1));
   const pend = pendList[0];
   const latest = !r.lastMeetAt || created >= r.lastMeetAt;
@@ -2433,6 +2705,7 @@ function ingestFeed(items, initial){
     groups.get(it.meeting_id).push(it);
   });
   groups.forEach((list, mid) => {
+    if (droppedMids[mid]) return;   /* 삭제된 방의 옛 회의는 다시 병합하지 않는다 */
     list.sort((a, b) => (a.turn_index || 1) - (b.turn_index || 1));
     if (sentMap[mid]) return;
     const first = list[0];
@@ -2448,6 +2721,7 @@ function ingestFeed(items, initial){
   const mids = [...groups.keys()].sort((a, b) =>
     new Date(groups.get(a)[0].created_at || 0) - new Date(groups.get(b)[0].created_at || 0));
   mids.forEach(mid => {
+    if (droppedMids[mid]) return;
     const list = groups.get(mid);
     let dest = sentMap[mid];
     if (!dest) return;
@@ -2700,9 +2974,11 @@ async function doSendRoom(){
   roomPending.unshift({room: r.id, text: payload, at: Date.now(), bound: false});
   renderRoom(); scrollRoom(true);
   try{
-    await api('/api/muse-chat/send', {method: 'POST', body: JSON.stringify({
+    const sent = await api('/api/muse-chat/send', {method: 'POST', body: JSON.stringify({
       message: payload, meeting_turns: n, target: agOf(order[0]).target,
       participants: order, attachments: uploadIds})});
+    /* 응답의 meeting_id를 즉시 매핑해 두면 비우기·삭제 때 서버 대기 턴을 바로 취소할 수 있다 */
+    if (sent && sent.meeting_id){ sentMap[sent.meeting_id] = r.id; r.meetId = sent.meeting_id; }
     hintRoom.textContent = '답변을 기다리는 중… · 회의는 릴레이에서 진행됩니다';
     burst();
     return true;
@@ -2970,7 +3246,7 @@ function pushApiReady(){
 }
 async function ensurePushSubscription(){
   if (!token()) return null;
-  const reg = await navigator.serviceWorker.register('sw.js?v=2306');
+  const reg = await navigator.serviceWorker.register('sw.js?v=2307');
   await navigator.serviceWorker.ready;
   let sub = await reg.pushManager.getSubscription();
   const d = await api('/api/push/vapid-public-key');
@@ -3020,7 +3296,7 @@ async function testPushNotification(){
     let reg = null;
     if ('serviceWorker' in navigator){
       try{ reg = await navigator.serviceWorker.getRegistration(); }catch(e){ reg = null; }
-      if (!reg) reg = await navigator.serviceWorker.register('sw.js?v=2306');
+      if (!reg) reg = await navigator.serviceWorker.register('sw.js?v=2307');
       await navigator.serviceWorker.ready;
     }
     try{ await ensurePushSubscription(); }catch(e){ /* 구독 재등록 실패해도 로컬 테스트는 진행 */ }
@@ -3093,7 +3369,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('focus', clearBadge);
 
 /* 최신 배포 버전 배지 — GitHub main 최신 커밋(vNNNN · sha)을 읽어 상단에 항상 표시한다 */
-const APP_VERSION_FALLBACK = 'v2269';
+const APP_VERSION_FALLBACK = 'v2270';
 function setVersionBadge(label, when){
   document.querySelectorAll('.verpill').forEach(el => {
     el.textContent = label;
@@ -3149,8 +3425,11 @@ window.__office = {
   computeAgentStates: computeAgentStates, renderAgentStatus: renderAgentStatus,
   refreshPushBtn: refreshPushBtn, testPushNotification: testPushNotification,
   pollNow: () => { pollFeed(false); pollReplies(); },
-  roomsSync: syncRoomsFromServer, roomsData: roomsSyncData,
+  roomsSync: syncRoomsFromServer, roomsData: roomsSyncData, syncRoomsNow: syncRoomsNow,
   uploadAttachments: uploadAttachments, attsFromFeed: attsFromFeed,
+  clearRoomNow: clearRoomNow, askClearRoom: askClearRoom,
+  deleteRoomsNow: deleteRoomsNow, askDeleteRooms: askDeleteRooms,
+  get tombstones(){ return tombstones; }, get droppedMids(){ return droppedMids; },
   save: writeState
 };
 })();

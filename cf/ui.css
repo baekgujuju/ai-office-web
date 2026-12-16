@@ -856,3 +856,34 @@ html[data-theme="dark"] .conclbar{
   .concl-btn{padding:0 10px}
   .pushpill{padding:0 9px}
 }
+
+/* ================= v2270: 대화 비우기 버튼 · 커스텀 확인 모달 ================= */
+.progressrow{flex-wrap:wrap;row-gap:4px}
+.clearbtn{
+  margin-left:auto;min-width:44px;min-height:44px;padding:0 11px;border-radius:12px;
+  border:1px solid var(--line2);background:var(--surface);color:var(--text);
+  font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  box-shadow:inset 0 1px 0 var(--sheet-hi);
+  transition:transform .12s var(--ease-out),border-color .16s ease,color .16s ease;
+}
+.clearbtn:active{transform:scale(.97)}
+@media (hover:hover){ .clearbtn:hover{border-color:rgba(217,45,32,.32);color:var(--danger-ink,#c2410c)} }
+.progressrow .clearbtn + .endbtn{margin-left:0}
+.cfmodal{
+  position:fixed;inset:0;z-index:120;display:grid;place-items:center;padding:18px;
+  background:rgba(8,10,20,.52);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+}
+.cfmodal.hidden{display:none}
+.cfmodalbox{
+  width:min(420px,100%);display:flex;flex-direction:column;gap:10px;padding:18px 16px 14px;
+  border-radius:18px;border:1px solid var(--line);background:var(--surface);color:var(--text);
+  box-shadow:0 22px 60px rgba(0,0,0,.35),inset 0 1px 0 var(--card-hi);
+  animation:cfpop .18s var(--ease-out,cubic-bezier(.16,1,.3,1));
+}
+@keyframes cfpop{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+.cfmodaltitle{font-size:15px;font-weight:800;letter-spacing:-.2px}
+.cfmodalbody{margin:0;font-size:12.5px;line-height:1.55;color:var(--muted);word-break:keep-all;white-space:pre-line}
+.cfmodalrow{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+.cfmodalrow .rbtn{flex:1 1 0;min-height:44px;font-size:13px}
+@media (prefers-reduced-motion: reduce){ .cfmodalbox{animation:none} }
