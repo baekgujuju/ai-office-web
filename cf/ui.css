@@ -1541,3 +1541,114 @@ html[data-theme="dark"]{
 .orientrun.ok .ort::after{content:"";display:inline-block;width:8px;height:8px;margin-left:6px;border-radius:50%;background:#34d399;animation:v2275pop .42s cubic-bezier(.34,1.56,.64,1) both}
 @keyframes v2275pop{0%{transform:scale(.2);opacity:0}60%{transform:scale(1.35);opacity:1}100%{transform:scale(1);opacity:1}}
 @media (prefers-reduced-motion: reduce){ .orientrun.ok .ort::after{animation:none} .orientrow .obtn{transition:none} }
+
+/* ================= v2277: 자동 릴레이 가드 · 3줄 요약 · 원탭 승인 카드 ================= */
+/* 회의실 상단 자동 @ 릴레이 가드 칩 */
+.chip.guard{padding:5px 9px;gap:5px}
+.chip.guard .s{background:var(--accent)}
+.chip.guard.ok{background:rgba(34,197,94,.12);border-color:rgba(34,197,94,.38)}
+.chip.guard.ok .s{background:var(--ok)}
+.chip.guard.closed{background:rgba(127,127,127,.12);color:var(--muted)}
+.chip.guard.closed .s{background:var(--wait)}
+.guardreset{
+  flex:none;min-width:44px;min-height:34px;padding:0 10px;border-radius:11px;border:1px solid var(--line2);
+  background:var(--surface);color:var(--text);font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap
+}
+.guardreset:active{transform:scale(.96)}
+
+/* 3줄 요약으로 안건 마감 버튼 줄 */
+.sumrow{display:flex;align-items:center;gap:8px;margin-top:6px}
+.sumbtn{
+  min-height:44px;padding:0 13px;border-radius:12px;border:1px solid var(--line2);background:var(--surface);
+  color:var(--text);font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;
+  display:inline-flex;align-items:center;gap:6px
+}
+.sumbtn::before{content:"";width:8px;height:8px;border-radius:2.5px;background:var(--accent);opacity:.85;flex:none}
+.sumbtn:active{transform:scale(.97)}
+.sumbtn[disabled]{opacity:.55;cursor:default}
+
+/* 저장된 3줄 요약 카드(접이식) */
+.sumcard{
+  flex:none;margin:8px 12px 0;border-radius:16px;border:1px solid rgba(109,92,252,.30);
+  background:var(--card);box-shadow:var(--shadow),inset 0 1px 0 var(--card-hi);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);overflow:hidden;min-width:0;
+  animation:conclIn .28s var(--ease-out)
+}
+.sumhead{
+  width:100%;display:flex;align-items:center;gap:7px;min-height:44px;padding:4px 10px 4px 8px;
+  border:0;background:transparent;color:var(--text);font-family:inherit;cursor:pointer;text-align:left;min-width:0
+}
+.sumtag{
+  flex:none;display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;
+  background:linear-gradient(180deg,#7c6dff,#5b49f2);color:#fff;font-size:10.5px;font-weight:800;letter-spacing:.1px;white-space:nowrap
+}
+.sumtop{
+  flex:1;min-width:0;font-size:12px;font-weight:800;letter-spacing:-.1px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+}
+.sumchev{width:16px;height:16px;flex:none;color:var(--muted);transition:transform .18s ease}
+.sumcard.open .sumchev{transform:rotate(180deg)}
+.sumbody{display:none;padding:0 12px 10px;flex-direction:column;gap:6px}
+.sumcard.open .sumbody{display:flex}
+.sumline{display:flex;align-items:flex-start;gap:8px;min-width:0}
+.sumlab{
+  flex:none;min-width:56px;padding:2px 0;font-size:10.5px;font-weight:800;letter-spacing:-.1px;color:var(--muted);text-align:left
+}
+.sumlab.c{color:var(--accent)}
+.sumlab.d{color:var(--pickle-ink)}
+.sumlab.n{color:var(--muse-ink)}
+.sumtxt{flex:1;min-width:0;font-size:13px;font-weight:700;line-height:1.45;word-break:break-word;color:var(--text)}
+.sumfoot{font-size:10.5px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums;padding-top:2px}
+
+/* 원탭 승인 카드 */
+.apprw{flex:none;display:flex;flex-direction:column;gap:6px;margin:8px 12px 0;max-height:34vh;overflow-y:auto;scrollbar-width:none}
+.apprw::-webkit-scrollbar{display:none}
+.apcard{
+  border-radius:16px;border:1px solid rgba(245,158,11,.42);
+  background:linear-gradient(180deg,rgba(245,158,11,.14),rgba(245,158,11,.05));
+  box-shadow:var(--shadow),inset 0 1px 0 var(--card-hi);padding:9px 11px 10px;min-width:0
+}
+html[data-theme="dark"] .apcard{border-color:rgba(251,191,36,.42);background:linear-gradient(180deg,rgba(251,191,36,.16),rgba(251,191,36,.05))}
+@media (prefers-color-scheme: dark){ html[data-theme="auto"] .apcard{border-color:rgba(251,191,36,.42);background:linear-gradient(180deg,rgba(251,191,36,.16),rgba(251,191,36,.05))} }
+.apcard.approved{border-color:rgba(34,197,94,.45);background:linear-gradient(180deg,rgba(34,197,94,.13),rgba(34,197,94,.04))}
+.apcard.held{border-color:rgba(127,127,127,.34);background:var(--card)}
+.apcard.expired{border-color:var(--line2);background:var(--card);opacity:.85}
+.aphead{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
+.aptitle{flex:1 1 auto;min-width:0;font-size:13.5px;font-weight:800;letter-spacing:-.2px;line-height:1.35;word-break:break-word}
+.apbadge{
+  flex:none;font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;white-space:nowrap;
+  border:1px solid var(--line2);background:var(--surface);color:var(--text)
+}
+.apbadge.rev{color:var(--pickle-ink);border-color:rgba(15,159,116,.35)}
+.apbadge.irrev{color:#b45309;border-color:rgba(245,158,11,.42)}
+@media (prefers-color-scheme: dark){ html[data-theme="auto"] .apbadge.irrev{color:#fbbf24} }
+html[data-theme="dark"] .apbadge.irrev{color:#fbbf24}
+.apsum{margin:4px 0 0;font-size:12.5px;line-height:1.5;font-weight:600;color:var(--text);word-break:break-word}
+.apmeta{margin-top:3px;font-size:10.5px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+.apacts{display:flex;gap:8px;margin-top:8px}
+.apbtn{
+  flex:1;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid transparent;
+  font-family:inherit;font-size:13px;font-weight:800;cursor:pointer;transition:transform .12s var(--ease-out)
+}
+.apbtn:active{transform:scale(.97)}
+.apbtn[disabled]{opacity:.55;cursor:default}
+.apbtn.approve{background:linear-gradient(180deg,#22c55e,#16a34a);color:#fff;box-shadow:0 4px 12px rgba(22,163,74,.3)}
+.apbtn.hold{background:var(--surface);border-color:var(--line2);color:var(--text)}
+.apdone{display:flex;align-items:center;gap:8px;margin-top:6px;min-height:24px}
+.apstatus{font-size:12px;font-weight:800;padding:3px 9px;border-radius:999px}
+.apstatus.approved{background:rgba(34,197,94,.16);color:#15803d}
+.apstatus.held{background:rgba(127,127,127,.16);color:var(--muted)}
+.apstatus.rejected{background:var(--danger-bg);color:var(--danger-ink)}
+.apstatus.expired{background:rgba(127,127,127,.14);color:var(--muted)}
+@media (prefers-color-scheme: dark){ html[data-theme="auto"] .apstatus.approved{color:#6ee7a0} }
+html[data-theme="dark"] .apstatus.approved{color:#6ee7a0}
+.aptime{font-size:11px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+.aperr{margin-top:6px;font-size:11.5px;font-weight:800;color:var(--danger-ink);line-height:1.45}
+@media (max-width:400px){
+  .sumcard{margin:7px 10px 0}
+  .apprw{margin:7px 10px 0;max-height:30vh}
+  .sumlab{min-width:50px}
+}
+/* v2277 회의실 상단 가드 칩 줄바꿈 허용(좁은 화면에서 상태 칩·가드 칩이 겹치지 않게) */
+.statuscard .srow{flex-wrap:wrap;row-gap:5px}
+.statuscard .srow .agentstat{flex:0 1 auto}
