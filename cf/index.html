@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#f2f3f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0b0e" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="ui.css?v=2347">
+<link rel="stylesheet" href="ui.css?v=2348">
 <script src="config.js?v=4"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -85,7 +85,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <button class="cname" id="cbarExpand" aria-expanded="false" aria-label="상단 메뉴 펼치기">
-        <b id="cbarName">전체 회의실</b><span class="verpill" id="cbarVer" title="최신 배포 버전">v2278</span><span id="cbarMeta">· 무제한</span>
+        <b id="cbarName">전체 회의실</b><span class="verpill" id="cbarVer" title="최신 배포 버전">v2279</span><span id="cbarMeta">· 무제한</span>
       </button>
       <button class="icon-btn cchev" id="cbarChev" aria-label="상단 메뉴 펼치기">
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 9 5.5 5.5L16.5 9"/></svg>
@@ -96,7 +96,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <div class="brandwrap">
-        <div class="brand"><span class="dot" id="liveDot"></span>AI 회의실<span class="demo-tag" id="liveTag">연결 중</span><span class="verpill" id="verPill" title="최신 배포 버전">v2278</span></div>
+        <div class="brand"><span class="dot" id="liveDot"></span>AI 회의실<span class="demo-tag" id="liveTag">연결 중</span><span class="verpill" id="verPill" title="최신 배포 버전">v2279</span></div>
         <div class="rnow"><span class="rnow-lab">안건</span><b id="roomNow">전체 회의실</b><span class="rpin hidden" id="roomNowPin" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H6a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></span></div>
       </div>
       <button class="icon-btn" id="themeBtn" aria-label="테마 바꾸기" title="테마: 자동">
@@ -262,6 +262,8 @@
       <span class="apban-act" id="apBannerAct">보기</span>
     </button>
     <div class="apprw hidden" id="approvalWrap" aria-label="승인 요청 카드"></div>
+    <div class="nsheet-scrim hidden" id="noticeScrim" aria-hidden="true"></div>
+    <div class="nsheet" id="noticeSheet" role="dialog" aria-modal="true" aria-label="에이전트 호출 상세" aria-hidden="true"></div>
     <main class="chat" id="chatRoom" aria-live="polite"></main>
 
     <footer class="composer">
@@ -650,13 +652,15 @@ function msgKey(m){
   if (!m) return '';
   return m.id ? String(m.id) : (m.k + '|' + (m.text || '') + '|' + (m.t || ''));
 }
-function isAnnounceText(t){
+function isAnnounceText(t, m){
+  /* v2279: 상세 정보를 보존한 공지 알약(notice)은 필터 대상이 아니다 */
+  if (m && (m.notice || m.meta)) return false;
   /* 에이전트 호출 공지 전문은 대표님 화면에 말풍선으로 남기지 않는다 */
   return /participants 지정 시 상대 차례|^\[서버 이전\]|^\[에이전트 공지\]|^(옹|둘째|피클)[,님][^\n]*대표님 지시로/.test(String(t || ''));
 }
 function mergeMsgList(base, extra){
-  const out = (base || []).filter(m => !isAnnounceText(m && m.text));
-  extra = (extra || []).filter(m => !isAnnounceText(m && m.text));
+  const out = (base || []).filter(m => !isAnnounceText(m && m.text, m));
+  extra = (extra || []).filter(m => !isAnnounceText(m && m.text, m));
   const seen = new Set(out.map(msgKey));
   (extra || []).forEach(m => {
     const k = msgKey(m);
@@ -1011,7 +1015,7 @@ function summaryNode(m){
 function nodeOf(m){
   if (m.k === 'summary') return summaryNode(m);
   if (m.k === 'me') return meNode(m.text, m.t, m.atts, m.quote);
-  if (m.k === 'sys') return sysNode(m.text, m.warn);
+  if (m.k === 'sys') return isNoticePill(m) ? noticeNode(m) : sysNode(m.text, m.warn);
   const d = agentNode(m.k, m.text, m.badge, m.t, m.atts);
   d.dataset.agent = m.k;
   d.dataset.text = (m.text || '').slice(0, 600);
@@ -1283,6 +1287,7 @@ function apCardNode(c){
 }
 function setApprovalOpen(open){
   approvalOpen = !!open && approvalCards.length > 0;
+  if (approvalOpen) closeNoticeSheet();
   if (approvalWrap) approvalWrap.classList.toggle('open', approvalOpen);
   if (approvalScrim) approvalScrim.classList.toggle('hidden', !approvalOpen);
   if (approvalBanner){
@@ -1360,6 +1365,202 @@ approvalWrap.addEventListener('click', e => {
 });
 if (approvalBanner) approvalBanner.addEventListener('click', () => setApprovalOpen(!approvalOpen));
 if (approvalScrim) approvalScrim.addEventListener('click', () => setApprovalOpen(false));
+
+/* ================= v2279: 에이전트 호출 공지 — 전문 보존 · 상세 바텀 시트 ================= */
+let noticeOpenId = null;
+const noticeSheet = $('noticeSheet'), noticeScrim = $('noticeScrim');
+const noticeHydrating = new Set();
+
+function isNoticePill(m){
+  return !!m && m.k === 'sys' && !!(m.notice || m.meta
+    || (m.id && String(m.id).startsWith('notice:')) || /^에이전트 호출 공지/.test(String(m.text || '')));
+}
+function noticeHead(text){
+  const s = String(text || '').replace(/^\[공지\]\s*/, '').replace(/\r\n?/g, '\n').split('\n')[0].trim();
+  return s.length > 40 ? s.slice(0, 40) + '…' : s;
+}
+function kstText(iso){
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return String(iso);
+  const k = new Date(d.getTime() + 9 * 3600 * 1000);
+  return k.getUTCFullYear() + '-' + pad2(k.getUTCMonth() + 1) + '-' + pad2(k.getUTCDate())
+    + ' ' + pad2(k.getUTCHours()) + ':' + pad2(k.getUTCMinutes()) + ' KST';
+}
+function pidLabel(pid, names){
+  if (!pid) return '';
+  if (names && names[pid]) return names[pid];
+  const p = participantsList.find(x => x.id === pid);
+  if (p && p.name) return p.name;
+  const a = agOf(pid);
+  return (a && (a.short || a.name)) || String(pid);
+}
+function noticeRoomInfo(meta){
+  const rid = meta && meta.room_id ? String(meta.room_id) : null;
+  if (!rid || rid === MAIN_ID) return {id: MAIN_ID, all: true, name: '전체방'};
+  const rr = roomOf(rid);
+  return {id: rid, all: false, name: (rr && rr.name) || (meta && meta.room_name) || rid};
+}
+function noticeNode(m){
+  const meta = m.meta || null;
+  const btn = mk('button', 'sys notice-pill');
+  btn.type = 'button';
+  btn.dataset.id = m.id || '';
+  if (meta){
+    btn.appendChild(mk('span', 'np-title', '에이전트 호출 공지'));
+    const h = noticeHead(meta.full_text || m.text || '');
+    if (h) btn.appendChild(mk('span', 'np-head', '· ' + h));
+    const bi = noticeRoomInfo(meta);
+    btn.appendChild(mk('span', 'np-badge' + (bi.all ? ' all' : ''), bi.name));
+  }else{
+    /* v2278 이전 캐시 알약: 저장된 한 줄 문구를 그대로 보여준다 */
+    btn.appendChild(mk('span', 'np-head', m.text || '에이전트 호출 공지'));
+  }
+  btn.appendChild(mk('span', 'np-hint', '전문 ▾'));
+  btn.setAttribute('aria-label', '에이전트 호출 상세 보기');
+  return btn;
+}
+function findNoticeMsg(id){
+  const r = act();
+  if (!r) return null;
+  return (r.msgs || []).find(m => m && m.id === id && isNoticePill(m)) || null;
+}
+function closeNoticeSheet(){
+  noticeOpenId = null;
+  if (noticeSheet){ noticeSheet.classList.remove('open'); noticeSheet.setAttribute('aria-hidden', 'true'); }
+  if (noticeScrim) noticeScrim.classList.add('hidden');
+}
+function setNoticeOpen(open){ if (!open) closeNoticeSheet(); }
+async function copyText(text){
+  try{
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      await navigator.clipboard.writeText(text); return true;
+    }
+  }catch(e){}
+  try{
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return !!ok;
+  }catch(e){ return false; }
+}
+function renderNoticeSheet(){
+  if (!noticeSheet) return;
+  const msg = noticeOpenId ? findNoticeMsg(noticeOpenId) : null;
+  if (!msg){ closeNoticeSheet(); return; }
+  const meta = msg.meta || null;
+  const full = meta && meta.full_text ? String(meta.full_text) : String(msg.text || '에이전트 호출 공지');
+  noticeSheet.textContent = '';
+  const head = mk('div', 'nsheethead');
+  head.appendChild(mk('b', '', '에이전트 호출 상세'));
+  const cl = mk('button', 'apsh-close', '닫기'); cl.type = 'button'; cl.dataset.nclose = '1';
+  head.appendChild(cl);
+  noticeSheet.appendChild(head);
+
+  const dl = mk('dl', 'nnmeta');
+  const addRow = (lab, val) => {
+    const dt = mk('dt', '', lab), dd = mk('dd', '');
+    if (val && typeof val === 'object') dd.appendChild(val);
+    else dd.textContent = val == null ? '' : String(val);
+    dl.appendChild(dt); dl.appendChild(dd);
+  };
+  if (meta){
+    const names = meta.names || {};
+    addRow('보낸 사람', pidLabel(meta.from, names) || '알 수 없음');
+    const tos = (meta.to || []).map(x => '@' + pidLabel(x, names));
+    addRow('받는 사람', tos.length ? tos.join(' ') : '—');
+    const bi = noticeRoomInfo(meta);
+    const roomCell = mk('span', 'nnroom');
+    roomCell.appendChild(mk('span', 'np-badge' + (bi.all ? ' all' : ''), bi.all ? '전체방' : bi.name));
+    roomCell.appendChild(mk('span', 'nnroom-id', bi.id));
+    addRow('대상 방', roomCell);
+    addRow('시각', kstText(meta.created_at) || '—');
+    if (meta.topic && meta.topic !== '공지') addRow('제목', meta.topic);
+  }else{
+    addRow('안내', '이전 버전에서 저장된 공지라 상세 정보가 없습니다.');
+  }
+  noticeSheet.appendChild(dl);
+
+  const pre = mk('pre', 'nfull');
+  pre.textContent = full;
+  noticeSheet.appendChild(pre);
+  if (meta && meta.truncated) noticeSheet.appendChild(mk('div', 'nnhint', '전문이 길어 앞부분만 표시 중입니다 · 불러오는 중…'));
+
+  const acts = mk('div', 'nnacts');
+  const copy = mk('button', 'nnbtn', '전문 복사'); copy.type = 'button'; copy.dataset.ncopy = '1';
+  copy.addEventListener('click', async () => {
+    const ok = await copyText(full);
+    copy.textContent = ok ? '복사됨 ✓' : '복사 실패';
+    setTimeout(() => { copy.textContent = '전문 복사'; }, 1800);
+  });
+  acts.appendChild(copy);
+  if (meta){
+    const bi = noticeRoomInfo(meta);
+    if (bi.id !== cur && roomOf(bi.id)){
+      const mv = mk('button', 'nnbtn primary', bi.all ? '전체방으로 이동' : '해당 방으로 이동');
+      mv.type = 'button'; mv.dataset.nmove = bi.id;
+      mv.addEventListener('click', () => {
+        const to = bi.id;
+        closeNoticeSheet();
+        if (typeof closeDrawer === 'function') closeDrawer();
+        mountRoom(to);
+      });
+      acts.appendChild(mv);
+    }
+  }
+  noticeSheet.appendChild(acts);
+}
+function openNoticeDetail(id){
+  const msg = findNoticeMsg(id);
+  if (!msg) return;
+  setApprovalOpen(false); setPanelOpen(false);
+  noticeOpenId = id;
+  renderNoticeSheet();
+  if (noticeSheet){ noticeSheet.classList.add('open'); noticeSheet.setAttribute('aria-hidden', 'false'); }
+  if (noticeScrim) noticeScrim.classList.remove('hidden');
+  const meta = msg.meta;
+  if (meta && meta.truncated && !meta.complete && meta.item_id) hydrateNotice(id, meta.item_id);
+}
+async function hydrateNotice(msgId, itemId){
+  if (!itemId || noticeHydrating.has(itemId)) return;
+  noticeHydrating.add(itemId);
+  try{
+    const d = await api('/api/turn/' + encodeURIComponent(itemId));
+    const it = d && d.item;
+    if (it){
+      const msg = findNoticeMsg(msgId);
+      const full = String(it.reply || it.message || '');
+      if (msg && msg.meta && full){
+        msg.meta.full_text = full;
+        msg.meta.truncated = false;
+        msg.meta.complete = true;
+        msg.text = '에이전트 호출 공지 · ' + noticeHead(full);
+        saveState();
+        refreshNoticeNodes();
+      }
+    }
+  }catch(e){}
+  finally{ noticeHydrating.delete(itemId); }
+}
+function refreshNoticeNodes(){
+  const r = act();
+  if (!r || !ready || r.id !== cur) return;
+  chatRoom.querySelectorAll('.notice-pill').forEach(el => {
+    const m = (r.msgs || []).find(x => x && x.id === el.dataset.id);
+    if (m) el.replaceWith(nodeOf(m));
+  });
+  if (noticeOpenId) renderNoticeSheet();
+}
+if (noticeSheet){
+  noticeSheet.addEventListener('click', e => {
+    const c = e.target.closest ? e.target.closest('button[data-nclose]') : null;
+    if (c) closeNoticeSheet();
+  });
+}
+if (noticeScrim) noticeScrim.addEventListener('click', () => closeNoticeSheet());
 
 /* ================= 방 상태 저장/표시 ================= */
 function pushMsg(r, m){
@@ -1802,7 +2003,7 @@ function closeDrawer(){ app.classList.remove('drawer-open'); drawerBtn.setAttrib
 drawerBtn.addEventListener('click', () => { app.classList.contains('drawer-open') ? closeDrawer() : openDrawer(); });
 drawerClose.addEventListener('click', closeDrawer);
 backdrop.addEventListener('click', closeDrawer);
-document.addEventListener('keydown', e => { if (e.key === 'Escape'){ closeDrawer(); setApprovalOpen(false); setPanelOpen(false); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape'){ closeDrawer(); setApprovalOpen(false); closeNoticeSheet(); setPanelOpen(false); } });
 
 /* ================= 스크롤 / 알약 ================= */
 const chatRoom = $('chatRoom'), chatDm = $('chatDm');
@@ -1889,6 +2090,12 @@ function compactOnChatClick(e){
 }
 chatRoom.addEventListener('click', compactOnChatClick);
 chatDm.addEventListener('click', compactOnChatClick);
+/* v2279: 공지 알약 탭 → 호출 상세 시트 */
+chatRoom.addEventListener('click', e => {
+  const pill = e.target && e.target.closest ? e.target.closest('.notice-pill') : null;
+  if (!pill || !pill.dataset.id) return;
+  openNoticeDetail(pill.dataset.id);
+});
 
 /* ================= 탭 ================= */
 const tabRoom = $('tabRoom'), tabDm = $('tabDm');
@@ -1908,7 +2115,7 @@ function showTab(which){
   panelRoom.classList.toggle('hidden', !room);
   panelDm.classList.toggle('hidden', room);
   if (panelSlim) panelSlim.classList.toggle('hidden', !room);
-  if (!room) setPanelOpen(false);
+  if (!room){ setPanelOpen(false); closeNoticeSheet(); }
   layoutLock = false; lastY = 0;
   requestAnimationFrame(() => {
     if (room){ scrollRoom(false); }
@@ -1991,10 +2198,11 @@ function renderDmThreads(r){
 function mountRoom(id){
   const next = roomOf(id);
   if (!next) return;
+  closeNoticeSheet();
   saveScroll();
   cur = id;
   next.unread = 0;
-  next.msgs = next.msgs.filter(m => !isAnnounceText(m && m.text));
+  next.msgs = next.msgs.filter(m => !isAnnounceText(m && m.text, m));
   while (chatRoom.firstChild) chatRoom.removeChild(chatRoom.firstChild);
   placeRoomBars();
   chatRoom.appendChild(dayNode(dayText(next)));
@@ -3204,22 +3412,98 @@ function matchRoomPending(q){
   const fresh = live.filter(p => now - p.at < 3 * 60 * 1000);
   return fresh.length === 1 ? fresh[0] : undefined;
 }
+function noticeSlimItem(it){
+  const txt = String(it.reply || it.message || '');
+  return {id: it.id || null, turn_index: it.turn_index || 1, kind: itemKind(it), intent: it.intent || null,
+    source: it.source || null, creator: it.creator || null, assignee: it.assignee || null,
+    status: it.status || null, created_at: it.created_at || null, replied_at: it.replied_at || null,
+    text: txt.length > 400 ? txt.slice(0, 400) + '…' : txt};
+}
+function buildAnnounceMeta(list, mid, prev){
+  prev = prev || {};
+  list = Array.isArray(list) ? list : [];
+  const isNoticeIt = it => it && (itemKind(it) === 'notice' || it.reply_kind === 'notice' || it.intent === 'notice'
+      || String(it.message || '').startsWith('[공지]'));
+  const nIt = list.find(isNoticeIt) || null;
+  const src = nIt || list.find(it => it.reply || it.message) || list[0] || null;
+  if (!src && !prev.full_text) return null;
+  const names = Object.assign({}, prev.names || {}, (nIt && nIt.participant_names) || (src && src.participant_names) || {});
+  let from = prev.from || null;
+  if (nIt || !from){
+    const cand = (nIt && (nIt.creator || nIt.assignee || nIt.source)) || (src && (src.creator || src.assignee || src.source)) || null;
+    if (cand) from = agentOf(String(cand));
+  }
+  let to = Array.isArray(prev.to) ? prev.to.slice() : [];
+  const tgtSrc = nIt || (!to.length ? src : null);
+  if (tgtSrc){
+    if (Array.isArray(tgtSrc.target_agents) && tgtSrc.target_agents.length) to = tgtSrc.target_agents.slice();
+    else if (Array.isArray(tgtSrc.participants) && tgtSrc.participants.length)
+      to = tgtSrc.participants.filter(p => p && p !== from);
+  }
+  to = [...new Set(to.filter(p => p && p !== from))];
+  let participants = (Array.isArray(src && src.participants) && src.participants.length)
+    ? src.participants.slice() : [from, ...to].filter(Boolean);
+  if (!participants.length && Array.isArray(prev.participants)) participants = prev.participants.slice();
+  participants = [...new Set(participants)];
+  let full = nIt ? String(nIt.reply || nIt.message || '') : '';
+  if (!full && !prev.full_text && src) full = String(src.reply || src.message || '');
+  let complete = false;
+  if (prev.complete && prev.full_text && (!nIt || prev.full_text.length >= full.length)){
+    full = prev.full_text; complete = true;
+  }
+  if (!full) full = prev.full_text || '';
+  let rid = prev.room_id !== undefined ? prev.room_id : null;
+  const hasRoom = it => it && Object.prototype.hasOwnProperty.call(it, 'room_id');
+  if (hasRoom(nIt)) rid = nIt.room_id;
+  else if (!prev.mid && hasRoom(src)) rid = src.room_id;
+  if (rid === undefined) rid = null;
+  const rName = (rid && rid !== MAIN_ID) ? ((roomOf(rid) && roomOf(rid).name) || prev.room_name || null) : null;
+  const items = (prev.items || []).slice();
+  const seen = new Set(items.map(x => x && x.id));
+  list.forEach(it => { if (it && it.id && !seen.has(it.id)){ seen.add(it.id); items.push(noticeSlimItem(it)); } });
+  return {
+    mid: mid,
+    item_id: (nIt && nIt.id) || prev.item_id || null,
+    from: from,
+    to: to,
+    participants: participants,
+    names: names,
+    room_id: rid,
+    room_name: rName,
+    created_at: (nIt && nIt.created_at) || prev.created_at || (src && src.created_at) || null,
+    topic: (nIt && nIt.topic) || prev.topic || (src && src.topic) || '',
+    full_text: full,
+    truncated: complete ? false : (nIt ? !!(nIt.truncated || nIt.reply_truncated) : !!prev.truncated),
+    complete: complete,
+    items: items
+  };
+}
 function ingestMeeting(r, mid, list, initial){
   if (ignoredMeetings.has(mid)) return 0;
   const cut = Number(r.clearedAt || 0);
   const atOf = it => new Date((it && it.created_at) || 0).getTime();
   if (cut && !list.some(it => atOf(it) >= cut)) return 0;   /* 비우기 이전 항목은 다시 채우지 않는다 */
   const max = list[0].max_turns || list.length;
-  /* 에이전트 호출 공지는 대표님 말씀이 아니다: 전문 말풍선을 숨기고 한 줄로만 남긴다 */
-  const isAnnounce = list.some(it => itemKind(it) === 'notice' || it.topic === '공지' || String(it.message || '').startsWith('[공지]'));
+  /* 에이전트 호출 공지는 대표님 말씀이 아니다: 전문 말풍선을 숨기고 상세를 붙인 알약 하나로 남긴다 */
+  const isAnnounce = list.some(it => itemKind(it) === 'notice' || it.reply_kind === 'notice' || it.intent === 'notice'
+      || it.topic === '공지' || String(it.message || '').startsWith('[공지]'))
+      || r.msgs.some(m => m && m.id === 'notice:' + mid);
   if (isAnnounce){
     const ids = new Set(list.flatMap(it => ['u:' + it.id, 'm:' + it.id]));
     const before = r.msgs.length;
     r.msgs = r.msgs.filter(m => !ids.has(m.id));
     let added = 0;
-    if (list.some(it => it.reply) && !r.msgs.some(m => m.id === 'notice:' + mid)){
-      const head = String((list.find(it => it.reply) || {}).reply || '에이전트 호출').split('\n')[0].slice(0, 40);
-      if (pushMsg(r, {id: 'notice:' + mid, k: 'sys', text: '에이전트 호출 공지 · ' + head})) added++;
+    const pillId = 'notice:' + mid;
+    const prevMsg = r.msgs.find(m => m && m.id === pillId);
+    const meta = buildAnnounceMeta(list, mid, prevMsg && prevMsg.meta);
+    if (meta && String(meta.full_text || '').trim()){
+      const text = '에이전트 호출 공지 · ' + (noticeHead(meta.full_text) || '에이전트 호출');
+      if (!prevMsg){
+        if (pushMsg(r, {id: pillId, k: 'sys', notice: true, text: text, t: hmOf(meta.created_at), meta: meta})) added++;
+      }else if (JSON.stringify(prevMsg.meta || null) !== JSON.stringify(meta) || prevMsg.text !== text || !prevMsg.notice){
+        prevMsg.notice = true; prevMsg.meta = meta; prevMsg.text = text; prevMsg.t = hmOf(meta.created_at);
+        if (ready && r.id === cur) refreshNoticeNodes();
+      }
     }
     saveState();
     /* 배열에서 지운 말풍선은 화면 DOM에도 남아 있어 다시 그린다 */
@@ -3921,7 +4205,7 @@ function pushApiReady(){
 }
 async function ensurePushSubscription(){
   if (!token()) return null;
-  const reg = await navigator.serviceWorker.register('sw.js?v=2313');
+  const reg = await navigator.serviceWorker.register('sw.js?v=2348');
   await navigator.serviceWorker.ready;
   let sub = await reg.pushManager.getSubscription();
   const d = await api('/api/push/vapid-public-key');
@@ -4017,7 +4301,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('focus', clearBadge);
 
 /* 최신 배포 버전 배지 — GitHub main 최신 커밋(vNNNN · sha)을 읽어 상단에 항상 표시한다 */
-const APP_VERSION_FALLBACK = 'v2278';
+const APP_VERSION_FALLBACK = 'v2279';
 function setVersionBadge(label, when){
   document.querySelectorAll('.verpill').forEach(el => {
     el.textContent = label;
@@ -4084,6 +4368,7 @@ window.__office = {
   setApprovalOpen: setApprovalOpen, setPanelOpen: setPanelOpen, renderPanelSlim: renderPanelSlim, placeRoomBars: placeRoomBars,
   fetchRoomSummary: fetchRoomSummary, closeSummaryNow: closeSummaryNow, resetRelayGuard: resetRelayGuard,
   renderGuard: renderGuard, renderSummary: renderSummary,
+  openNoticeDetail: openNoticeDetail, closeNoticeSheet: closeNoticeSheet,
   save: writeState
 };
 })();
