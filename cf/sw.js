@@ -1,5 +1,5 @@
-/* AI 회의실 푸시 알림 + 홈 화면 배지 — sw v2277 */
-const SW_VERSION = 'v2277';
+/* AI 회의실 푸시 알림 + 홈 화면 배지 — sw v2278 */
+const SW_VERSION = 'v2278';
 self.addEventListener('push', (event) => {
   let data = {title: 'AI 회의실', body: '새 발언이 있습니다', count: 1};
   try { data = Object.assign(data, event.data.json()); } catch (e) {}
