@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#f2f3f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0b0e" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="ui.css?v=2348">
+<link rel="stylesheet" href="ui.css?v=2349">
 <script src="config.js?v=4"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -85,7 +85,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <button class="cname" id="cbarExpand" aria-expanded="false" aria-label="상단 메뉴 펼치기">
-        <b id="cbarName">전체 회의실</b><span class="verpill" id="cbarVer" title="최신 배포 버전">v2279</span><span id="cbarMeta">· 무제한</span>
+        <b id="cbarName">전체 회의실</b><span class="verpill" id="cbarVer" title="최신 배포 버전">v2280</span><span id="cbarMeta">· 무제한</span>
       </button>
       <button class="icon-btn cchev" id="cbarChev" aria-label="상단 메뉴 펼치기">
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 9 5.5 5.5L16.5 9"/></svg>
@@ -96,7 +96,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <div class="brandwrap">
-        <div class="brand"><span class="dot" id="liveDot"></span>AI 회의실<span class="demo-tag" id="liveTag">연결 중</span><span class="verpill" id="verPill" title="최신 배포 버전">v2279</span></div>
+        <div class="brand"><span class="dot" id="liveDot"></span>AI 회의실<span class="demo-tag" id="liveTag">연결 중</span><span class="verpill" id="verPill" title="최신 배포 버전">v2280</span></div>
         <div class="rnow"><span class="rnow-lab">안건</span><b id="roomNow">전체 회의실</b><span class="rpin hidden" id="roomNowPin" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H6a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></span></div>
       </div>
       <button class="icon-btn" id="themeBtn" aria-label="테마 바꾸기" title="테마: 자동">
@@ -273,10 +273,23 @@
         <span id="replyBarText"></span>
         <button type="button" id="replyCancel" aria-label="답글 취소">✕</button>
       </div>
+      <!-- v2280: 입력창 위 in-flow 메뉴 — 빠른 템플릿 칩 바 · 내 템플릿 폼 · / 추천 · @ 지목 추천 -->
+      <div class="tplbar hidden" id="tplBar" role="group" aria-label="빠른 템플릿"></div>
+      <div class="tplform hidden" id="tplForm" role="group" aria-label="내 템플릿 추가">
+        <input class="tplfname" id="tplFName" type="text" maxlength="40" placeholder="템플릿 이름 (예: 주간정산)" aria-label="템플릿 이름">
+        <textarea class="tplftext" id="tplFText" rows="3" placeholder="템플릿 본문" aria-label="템플릿 본문"></textarea>
+        <div class="tplfrow">
+          <button class="tplfbtn save" id="tplFSave" type="button">저장</button>
+          <button class="tplfbtn" id="tplFCancel" type="button">취소</button>
+        </div>
+      </div>
+      <div class="tplmenu hidden" id="tplMenu" role="group" aria-label="템플릿 추천"></div>
+      <div class="mentionmenu hidden" id="mentionMenu" role="group" aria-label="참가자 지목 추천"></div>
       <div class="inputrow">
         <button class="attach-btn" id="attachRoom" type="button" aria-label="사진·파일 첨부" title="사진·파일 첨부">
           <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 5v12M5 11h12"/></svg>
         </button>
+        <button class="attach-btn tplbtn" id="tplBtn" type="button" aria-label="빠른 템플릿" title="빠른 템플릿 (/템플릿)" aria-expanded="false" aria-controls="tplBar">/tpl</button>
         <textarea id="inputRoom" rows="1" placeholder="전체 회의실에 말하기" aria-label="전체 회의실 메시지"></textarea>
         <button class="send" id="sendRoom" aria-label="보내기" disabled>
           <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 18V5"/><path d="m5.5 10.5 5.5-5.5 5.5 5.5"/></svg>
@@ -975,6 +988,24 @@ function typingNode(sp, label){
   return d;
 }
 function sysNode(text, warn){ return mk('div', 'sys' + (warn ? ' warn' : ''), text); }
+/* v2280: 실패 말풍선 + [↻ 다시 보내기] 1클릭 버튼(44px). 같은 client_msg_id 로 스냅샷을 다시 보낸다. */
+function retrySysNode(m){
+  const n = mk('div', 'sys warn retrysys');
+  n.dataset.retryId = m.retryId || '';
+  n.dataset.retryKind = m.retryKind || 'room';
+  const waitLeft = m.waitUntil && m.waitUntil > Date.now() ? Math.ceil((m.waitUntil - Date.now()) / 1000) : 0;
+  n.appendChild(mk('span', 'rsys-txt', String(m.text || '') + (waitLeft ? ' (' + waitLeft + '초)' : '')));
+  const b = mk('button', 'retrybtn', m.busy ? '↻ 보내는 중…' : '↻ 다시 보내기');
+  b.type = 'button';
+  b.dataset.retry = m.retryId || '';
+  b.setAttribute('aria-label', '실패한 메시지 다시 보내기');
+  if (m.busy || waitLeft){ b.disabled = true; if (m.busy) b.setAttribute('aria-busy', 'true'); }
+  b.addEventListener('click', () => {
+    if (m.retryKind === 'dm') retryDmSend(m.retryId); else retryRoomSend(m.retryId);
+  });
+  n.appendChild(b);
+  return n;
+}
 function dayNode(text){ return mk('div', 'day', text); }
 function summaryNode(m){
   const d = mk('div', 'summarybox');
@@ -1015,7 +1046,7 @@ function summaryNode(m){
 function nodeOf(m){
   if (m.k === 'summary') return summaryNode(m);
   if (m.k === 'me') return meNode(m.text, m.t, m.atts, m.quote);
-  if (m.k === 'sys') return isNoticePill(m) ? noticeNode(m) : sysNode(m.text, m.warn);
+  if (m.k === 'sys') return isNoticePill(m) ? noticeNode(m) : (m.retry ? retrySysNode(m) : sysNode(m.text, m.warn));
   const d = agentNode(m.k, m.text, m.badge, m.t, m.atts);
   d.dataset.agent = m.k;
   d.dataset.text = (m.text || '').slice(0, 600);
@@ -2200,7 +2231,10 @@ function mountRoom(id){
   if (!next) return;
   closeNoticeSheet();
   saveScroll();
+  const prevCur = cur;
   cur = id;
+  /* v2280: 방을 떠나면 이전 방의 실패 스냅샷은 버린다(보관 1건 · 메모리) */
+  if (prevCur && prevCur !== id){ const pv = roomOf(prevCur); if (pv){ dropFailedSnapshot(pv, pv.lastFailedId); dropFailedSnapshot(pv, pv.lastFailedDmId); } }
   next.unread = 0;
   next.msgs = next.msgs.filter(m => !isAnnounceText(m && m.text, m));
   while (chatRoom.firstChild) chatRoom.removeChild(chatRoom.firstChild);
@@ -2278,11 +2312,18 @@ function computeAgentStates(){
         if (localWait) since = Math.max(0, now - (r.pendingSince || now));
       }
     }
-    out[pid] = {state, since, leased, lastAt: lastReplyAt[pid] || 0};
+    /* v2280: 하트비트 approval·error 는 칩에 덮어쓴다(기존 5종은 pending 기반 라벨 그대로) */
+    const part = participantsList.find(x => x && x.id === pid);
+    const hb = part && part.heartbeat && part.heartbeat.active === true ? part.heartbeat : null;
+    const hbState = hb && (hb.state === 'approval' || hb.state === 'error') ? hb.state : null;
+    out[pid] = {state: hbState || state, base: state, since, leased, lastAt: lastReplyAt[pid] || 0,
+      hb: hbState, hb5: (hb && !hbState) ? hb.state : null, hbAt: hb ? hb.updated_at : null, hbTask: hb ? hb.task : null};
   });
   return out;
 }
 function agentStateLabel(st){
+  if (st === 'approval') return '승인 대기';
+  if (st === 'error') return '멈춤/오류';
   if (st === 'answering') return '답변중';
   if (st === 'stale') return '지연/무응답';
   return '대기';
@@ -2314,6 +2355,9 @@ function renderAgentStatus(){
     if (lab) lab.textContent = agentStateLabel(info.state);
     const a = agOf(chip.dataset.agent);
     let desc = a.short + ': ' + agentStateLabel(info.state);
+    /* v2280: heartbeat approval/error → '하트비트 approval · 12:31 KST' · 5종 paused 는 tooltip 에만 안내 */
+    if (info.hb) desc += ' · 하트비트 ' + info.hb + ' · ' + kstHM(info.hbAt) + ' KST';
+    else if (info.hb5) desc += ' · 하트비트 ' + info.hb5 + ' · ' + kstHM(info.hbAt) + ' KST' + (info.hb5 === 'paused' ? ' · 일시정지·한도' : '');
     if (info.state === 'stale') desc += ' (' + Math.max(1, Math.round(info.since / 60000)) + '분째 응답 없음)';
     else if (info.state === 'answering' && info.leased) desc += ' (에이전트가 수신함)';
     else if (info.state === 'idle' && info.lastAt) desc += ' · 마지막 답변 ' + hmOf(new Date(info.lastAt).toISOString());
@@ -2878,6 +2922,433 @@ const displayAtts = atts => (atts || []).map(a =>
     thumb: a.thumb, mime: a.mime || (a.file && a.file.type) || '',
     aid: a.uploadId || a.aid || null}));
 
+/* ================= v2280: @ 자동완성 · /템플릿 · 실패 1클릭 재전송 ================= */
+function kstHM(iso){
+  try{ return new Date(iso).toLocaleTimeString('ko-KR', {timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false}); }
+  catch(e){ return hmOf(iso); }
+}
+const mentionMenuEl = $('mentionMenu');
+let mentionState = null, mentionIdx = 0, imeOn = false;
+
+/* ---------- 3.1 @ 참가자 지목 자동완성 (전체 회의실 입력창만) ---------- */
+function mentionItems(query){
+  const q = String(query || '').toLowerCase();
+  const seen = new Set();
+  const out = [];
+  approvedParticipants().forEach(p => {
+    if (!p || seen.has(p.id)) return;
+    seen.add(p.id);
+    const a = agOf(p.id);
+    const name = a.short || p.name || p.id;
+    if (!q || String(name).toLowerCase().includes(q) || String(p.id).toLowerCase().includes(q))
+      out.push({pid: p.id, name: name, role: a.role || '', cls: a.cls || 'guest'});
+  });
+  return out;
+}
+function mentionHide(){
+  mentionState = null;
+  if (mentionMenuEl){ mentionMenuEl.classList.add('hidden'); mentionMenuEl.innerHTML = ''; }
+}
+function mentionRender(){
+  if (!mentionMenuEl || !mentionState) return;
+  mentionMenuEl.innerHTML = '';
+  mentionMenuEl.classList.remove('hidden');
+  mentionState.items.forEach((it, i) => {
+    const b = mk('button', 'mentionopt' + (i === mentionIdx ? ' on' : ''));
+    b.type = 'button';
+    b.dataset.pid = it.pid; b.dataset.idx = String(i);
+    b.setAttribute('aria-label', '@' + it.name + ' 지목');
+    b.innerHTML = '';
+    b.appendChild(mk('i', 'mdot ' + it.cls));
+    b.appendChild(mk('b', '', '@' + it.name));
+    if (it.role) b.appendChild(mk('em', '', it.role));
+    b.addEventListener('click', ev => { ev.preventDefault(); mentionAccept(i); });
+    mentionMenuEl.appendChild(b);
+  });
+  const on = mentionMenuEl.querySelector('.mentionopt.on');
+  if (on && on.scrollIntoView) on.scrollIntoView({block: 'nearest'});
+}
+function mentionCheck(){
+  if (!mentionMenuEl) return;
+  if (imeOn){ mentionHide(); return; }
+  const caret = typeof inputRoom.selectionStart === 'number' ? inputRoom.selectionStart : inputRoom.value.length;
+  const before = inputRoom.value.slice(0, caret);
+  const m = before.match(/(?:^|\s)@([^\s@]{0,12})$/);
+  if (!m){ mentionHide(); return; }
+  const q = m[1];
+  const items = mentionItems(q);
+  if (!items.length){ mentionHide(); return; }
+  mentionState = {start: caret - q.length - 1, end: caret, query: q, items: items};
+  if (mentionIdx >= items.length) mentionIdx = 0;
+  mentionRender();
+}
+function mentionAccept(i){
+  if (!mentionState) return;
+  const it = mentionState.items[i == null ? mentionIdx : i];
+  if (!it) return;
+  const v = inputRoom.value;
+  const tok = '@' + it.name + ' ';
+  inputRoom.value = v.slice(0, mentionState.start) + tok + v.slice(mentionState.end);
+  const pos = mentionState.start + tok.length;
+  mentionHide();
+  autoGrow(inputRoom); refreshSend('room');
+  try{ inputRoom.setSelectionRange(pos, pos); }catch(e){}
+  inputRoom.focus();
+}
+
+/* ---------- 3.3 /템플릿 (관리 콘솔 v3 와 같은 이름·같은 본문 · 내 템플릿은 aiow.tpl.<id>) ---------- */
+const TPL_BUILTIN = [
+  { id:'b-survey', name:'전수조사', desc:'빠진 항목 없이 전부 확인', text:'전수조사해줘 — 빠진 항목 없이 전부 확인하고 표로 정리해줘:\n- 대상: \n- 기준: \n- 출력: 항목 · 상태 · 근거 링크 · 누락 0건 확인' },
+  { id:'b-cross', name:'교차검수', desc:'두 경로로 대조해 불일치만', text:'교차검수해줘 — 서로 다른 두 경로(또는 두 에이전트)로 같은 대상을 대조하고 불일치만 표로 정리해줘:\n- 대상: \n- 대조 기준: \n- 요청: 불일치 항목 · 양쪽 값 · 근거 링크' },
+  { id:'b-summary', name:'요약보고', desc:'결론 3줄 → 근거 → 확인 필요', text:'요약보고해줘 — 결론 3줄 → 근거 → 남은 확인 사항 순서로:\n- 주제: \n- 기간·범위: \n- 결론 3줄: ' },
+  { id:'b-error', name:'에러진단', desc:'증상·재현·원인·수정안', text:'에러진단해줘 — 증상 · 재현 · 원인 가설 · 최소 수정안 순서로:\n- 증상/로그: \n- 발생 시점·경로: \n- 재현 방법: \n- 요청: 원인 가설 3개와 검증 방법, 최소 수정 diff' },
+  { id:'b-shard', name:'리서치분판', desc:'항목을 나눠 중복 없이 합치기', text:'리서치 후 항목별로 분판해서 정리해줘 — 중복 없이 나눠 맡고 합쳐줘:\n- 조사 대상: \n- 분판 기준(줄 단위/쉼표 단위): \n- 출력: 항목 · 출처 · 요약 · 신뢰도' },
+  { id:'b-meeting', name:'회의소집', desc:'안건을 올려 1회전 의견·결론', text:'회의 소집 — 안건을 올려 각자 의견과 결론을 1회전으로 받아줘:\n- 안건: \n- 참석: \n- 결정할 것: \n- 종료 조건: [합의 완료] 또는 [결론] 문구로 마무리' }
+];
+const TPL_PREFIX = 'aiow.tpl.';
+const tplBarEl = $('tplBar'), tplMenuEl = $('tplMenu'), tplFormEl = $('tplForm'), tplBtnEl = $('tplBtn');
+let tplOpen = false, tplSlash = null, tplDelArm = null, tplIdx = 0, tplMenuItems = [];
+function tplCustoms(){
+  const out = [];
+  try{
+    for (let i = 0; i < localStorage.length; i++){
+      const k = localStorage.key(i);
+      if (!k || k.indexOf(TPL_PREFIX) !== 0) continue;
+      let o = null; try{ o = JSON.parse(localStorage.getItem(k) || 'null'); }catch(e){ o = null; }
+      if (o && o.name && o.text) out.push({id: k.slice(TPL_PREFIX.length), name: String(o.name), text: String(o.text), custom: true, created_at: o.created_at || ''});
+    }
+  }catch(e){}
+  out.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  return out;
+}
+function tplAll(){
+  const list = TPL_BUILTIN.map(t => ({id: t.id, name: t.name, desc: t.desc, text: t.text, custom: false}));
+  tplCustoms().forEach(c => list.push({id: c.id, name: c.name, desc: '내 템플릿', text: c.text, custom: true}));
+  return list;
+}
+function tplFind(id){ const l = tplAll(); for (const t of l) if (t.id === id) return t; return null; }
+function tplRenderBar(){
+  if (!tplBarEl) return;
+  tplBarEl.innerHTML = '';
+  tplAll().forEach(t => {
+    const chip = mk('button', 'tplchip' + (t.custom ? ' custom' : ''), '/' + t.name);
+    chip.type = 'button';
+    chip.dataset.tpl = t.id;
+    chip.setAttribute('aria-label', '/' + t.name + ' 템플릿으로 지시문 채우기');
+    chip.addEventListener('click', () => tplApply(t.id, null));
+    if (t.custom){
+      const wrap = mk('span', 'tplwrap');
+      const del = mk('button', 'tpldel', '✕');
+      del.type = 'button'; del.dataset.tpldel = t.id;
+      del.setAttribute('aria-label', '/' + t.name + ' 템플릿 삭제');
+      del.addEventListener('click', ev => { ev.stopPropagation(); tplDeleteArm(t.id, del); });
+      wrap.appendChild(chip); wrap.appendChild(del); tplBarEl.appendChild(wrap);
+    } else tplBarEl.appendChild(chip);
+  });
+  const add = mk('button', 'tplchip tpladd', '＋ 내 템플릿');
+  add.type = 'button'; add.id = 'tplAdd';
+  add.setAttribute('aria-label', '내 템플릿 추가');
+  add.addEventListener('click', openTplForm);
+  tplBarEl.appendChild(add);
+}
+function tplSetOpen(open){
+  tplOpen = !!open;
+  if (tplBarEl) tplBarEl.classList.toggle('hidden', !tplOpen);
+  if (tplBtnEl) tplBtnEl.setAttribute('aria-expanded', String(tplOpen));
+  if (!tplOpen){ closeTplForm(); return; }
+  tplRenderBar();
+}
+function openTplForm(){
+  if (!tplFormEl) return;
+  tplFormEl.classList.remove('hidden');
+  const nm = $('tplFName'), tx = $('tplFText');
+  if (nm) nm.value = ''; if (tx) tx.value = '';
+  if (nm) nm.focus();
+}
+function closeTplForm(){ if (tplFormEl) tplFormEl.classList.add('hidden'); }
+function saveTplForm(){
+  const nm = $('tplFName'), tx = $('tplFText');
+  const name = String(nm ? nm.value : '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  const text = String(tx ? tx.value : '').trim();
+  if (!name || !text){ toast('템플릿 이름과 본문을 모두 적어 주세요'); return; }
+  const id = 't-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+  try{ localStorage.setItem(TPL_PREFIX + id, JSON.stringify({name: name, text: text, created_at: new Date().toISOString()})); }
+  catch(e){ toast('템플릿 저장 실패'); return; }
+  closeTplForm(); tplRenderBar();
+  toast('/' + name + ' 템플릿을 저장했습니다', 'ok');
+}
+function tplDeleteArm(id, btn){
+  const t = tplFind(id); if (!t) return;
+  if (btn.dataset.arm === '1'){   /* 2탭 확인(첫 탭 '삭제?' · 2.6초 후 해제) */
+    try{ localStorage.removeItem(TPL_PREFIX + id); }catch(e){}
+    if (tplDelArm){ clearTimeout(tplDelArm.timer); tplDelArm = null; }
+    tplRenderBar(); tplHideMenu(); tplSlashCheck();
+    toast('/' + t.name + ' 템플릿을 삭제했습니다');
+    return;
+  }
+  btn.dataset.arm = '1'; btn.textContent = '삭제?';
+  if (tplDelArm) clearTimeout(tplDelArm.timer);
+  tplDelArm = {id: id, btn: btn, timer: setTimeout(() => {
+    try{ btn.removeAttribute('data-arm'); btn.textContent = '✕'; }catch(e){}
+    tplDelArm = null;
+  }, 2600)};
+}
+function tplApply(id, token){
+  const t = tplFind(id); if (!t) return;
+  const v = inputRoom.value;
+  if (token){
+    inputRoom.value = v.slice(0, token.start) + t.text + v.slice(token.end);
+    const pos = token.start + t.text.length;
+    try{ inputRoom.setSelectionRange(pos, pos); }catch(e){}
+  } else {
+    inputRoom.value = t.text;
+    try{ const p = inputRoom.value.length; inputRoom.setSelectionRange(p, p); }catch(e){}
+  }
+  autoGrow(inputRoom); refreshSend('room');
+  tplHideMenu(); tplSlashCheck();
+  inputRoom.focus();
+  toast('/' + t.name + ' 템플릿을 입력란에 채웠습니다', 'ok');
+}
+function tplHideMenu(){
+  tplMenuItems = []; tplSlash = null;
+  if (tplMenuEl){ tplMenuEl.classList.add('hidden'); tplMenuEl.innerHTML = ''; }
+}
+function tplRenderMenu(list){
+  if (!tplMenuEl) return;
+  tplMenuEl.innerHTML = '';
+  tplMenuEl.classList.remove('hidden');
+  list.forEach((t, i) => {
+    const b = mk('button', 'tplopt' + (i === tplIdx ? ' on' : ''));
+    b.type = 'button';
+    b.dataset.tpl = t.id; b.dataset.idx = String(i);
+    b.setAttribute('aria-label', '/' + t.name + ' 템플릿으로 치환');
+    const sub = mk('span', 'tplopt-sub');
+    sub.appendChild(mk('b', '', '/' + t.name));
+    sub.appendChild(mk('em', '', t.desc || ''));
+    b.appendChild(sub);
+    b.addEventListener('click', ev => { ev.preventDefault(); tplApply(t.id, tplSlash); });
+    tplMenuEl.appendChild(b);
+  });
+  const on = tplMenuEl.querySelector('.tplopt.on');
+  if (on && on.scrollIntoView) on.scrollIntoView({block: 'nearest'});
+}
+function tplSlashCheck(){
+  if (!tplMenuEl) return;
+  if (imeOn){ tplHideMenu(); return; }
+  const caret = typeof inputRoom.selectionStart === 'number' ? inputRoom.selectionStart : inputRoom.value.length;
+  const before = inputRoom.value.slice(0, caret);
+  const m = before.match(/(?:^|\s)\/([^\s/]{0,16})$/);
+  if (!m){ tplHideMenu(); return; }
+  const q = m[1].toLowerCase();
+  const list = tplAll().filter(t => !q || t.name.toLowerCase().includes(q) || t.id.toLowerCase().includes(q));
+  if (!list.length){ tplHideMenu(); return; }
+  tplSlash = {start: caret - q.length - 1, end: caret, query: q};
+  tplMenuItems = list;
+  if (tplIdx >= list.length) tplIdx = 0;
+  tplRenderMenu(list);
+}
+
+/* ---------- 3.2 실패 1클릭 재전송 (같은 client_msg_id · 방 1건 + DM 1건) ---------- */
+const failedSnaps = {};   // clientMsgId -> snap (메모리 전용 · roomData 로 저장/동기화되지 않음)
+function newClientMsgId(prefix){
+  return (prefix || 'cm') + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+}
+function dropFailedSnapshot(r, id){
+  if (!r || !id) return;
+  const snap = failedSnaps[id];
+  delete failedSnaps[id];
+  if (!snap) return;
+  if (snap.kind === 'dm'){ if (r.lastFailedDmId === id) r.lastFailedDmId = null; r.lastFailedDm = null; }
+  else { if (r.lastFailedId === id) r.lastFailedId = null; r.lastFailed = null; }
+}
+function clearFailedSnapshot(r, id){
+  if (!id) return;
+  const snap = failedSnaps[id];
+  delete failedSnaps[id];
+  if (!snap){ if (r && r.lastFailedId === id) r.lastFailedId = null; return; }
+  if (snap.kind === 'dm'){
+    const list = r.dmMsgs && r.dmMsgs[snap.agent];
+    if (list) r.dmMsgs[snap.agent] = list.filter(m => !(m && m.retry && m.retryKind === 'dm' && m.retryId === id));
+    if (r.lastFailedDmId === id) r.lastFailedDmId = null;
+    r.lastFailedDm = null;
+    if (ready && r.id === cur) renderDmThreads(r);
+  } else {
+    r.msgs = (r.msgs || []).filter(m => !(m && m.retry && m.retryKind === 'room' && m.retryId === id));
+    if (ready && r.id === cur) chatRoom.querySelectorAll('.sys.retrysys').forEach(el => { if (el.dataset.retryId === id) el.remove(); });
+    if (r.lastFailedId === id) r.lastFailedId = null;
+    r.lastFailed = null;
+  }
+}
+function refreshRetryNode(msg){
+  if (!msg || !msg.retryId) return;
+  const id = msg.retryId;
+  document.querySelectorAll('.sys.retrysys[data-retry-id]').forEach(el => {
+    if (el.dataset.retryId !== id) return;
+    const fresh = retrySysNode(msg);
+    if (el.parentNode) el.parentNode.replaceChild(fresh, el);
+  });
+}
+function armRetryWait(snap, r, id, msgId, kind){
+  if (!snap.waitUntil) return;
+  const until = snap.waitUntil;
+  setTimeout(() => {
+    const s = failedSnaps[id]; if (!s) return;
+    s.waitUntil = 0;
+    const list = kind === 'dm' ? ((r.dmMsgs && r.dmMsgs[s.agent]) || []) : (r.msgs || []);
+    const mm = list.find(m => m && m.id === msgId);
+    if (mm){ mm.waitUntil = 0; if (kind === 'room') refreshRetryNode(mm); else if (ready && r.id === cur) renderDmThreads(r); }
+  }, Math.max(0, until - Date.now()) + 60);
+}
+async function deliverRoom(r, snap){
+  r.pending = true; r.pendingSince = Date.now(); r.nextOnServer = null;
+  roomPending = roomPending.filter(p => !p.bound);
+  roomPending.unshift({room: r.id, text: snap.payload, at: Date.now(), bound: false});
+  if (ready && r.id === cur){ renderRoom(); scrollRoom(true); }
+  try{
+    const sent = await api('/api/muse-chat/send', {method: 'POST', body: JSON.stringify({
+      message: snap.payload, meeting_turns: snap.n, target: snap.target,
+      participants: snap.order, attachments: snap.uploadIds, room_id: r.id,
+      client_msg_id: snap.clientMsgId})});
+    /* 응답의 meeting_id를 즉시 매핑해 두면 비우기·삭제 때 서버 대기 턴을 바로 취소할 수 있다 */
+    if (sent && sent.meeting_id){ sentMap[sent.meeting_id] = r.id; r.meetId = sent.meeting_id; }
+    if (sent && sent.relay_guard){ r.guard = sent.relay_guard; renderGuard(); }
+    hintRoom.textContent = '답변을 기다리는 중… · 회의는 릴레이에서 진행됩니다';
+    snap.busy = false;
+    if (failedSnaps[snap.clientMsgId]) clearFailedSnapshot(r, snap.clientMsgId);
+    r.lastFailed = null;
+    burst();
+    return true;
+  }catch(e){
+    r.pending = false; r.nextOnServer = null;
+    cancelTyping(r);
+    snap.busy = false; snap.kind = 'room'; snap.roomId = r.id;
+    snap.at = Date.now(); snap.err = String((e && e.message) || e);
+    snap.waitUntil = (e && e.body && Number(e.body.retry_after_sec)) ? Date.now() + Number(e.body.retry_after_sec) * 1000 : 0;
+    const text = '전송 실패 (' + e.message + ') · ' + (snap.waitUntil ? (e.body.retry_after_sec + '초 뒤 다시') : '잠시 뒤') + ' 시도해 주세요.';
+    let msg = (r.msgs || []).find(m => m && m.id === snap.msgId);
+    if (!msg){
+      msg = {id: uid('l:'), k: 'sys', text: text, warn: true, retry: true, retryKind: 'room', retryId: snap.clientMsgId, busy: false, waitUntil: snap.waitUntil};
+      snap.msgId = msg.id;
+      pushMsg(r, msg);
+    } else {
+      msg.text = text; msg.busy = false; msg.waitUntil = snap.waitUntil;
+      refreshRetryNode(msg);
+    }
+    failedSnaps[snap.clientMsgId] = snap;
+    r.lastFailedId = snap.clientMsgId;
+    r.lastFailed = snap;
+    armRetryWait(snap, r, snap.clientMsgId, snap.msgId, 'room');
+    if (ready && r.id === cur){ renderRoom(); scrollRoom(true); }
+    return false;
+  }
+}
+async function retryRoomSend(clientMsgId){
+  const snap = failedSnaps[clientMsgId];
+  const r = snap && roomOf(snap.roomId);
+  if (!snap || !r){ toast('다시 보낼 내용이 남아 있지 않습니다 — 새로 입력해 주세요'); return false; }
+  if (snap.busy) return false;
+  if (snap.waitUntil && snap.waitUntil > Date.now()){ toast('잠시 후 다시 시도해 주세요'); return false; }
+  snap.busy = true;
+  const msg = (r.msgs || []).find(m => m && m.id === snap.msgId);
+  if (msg){ msg.busy = true; refreshRetryNode(msg); }
+  const ok = await deliverRoom(r, snap);
+  snap.busy = false;
+  return ok;
+}
+async function deliverDm(r, snap){
+  const a = snap.agent;
+  dmPending = dmPending.filter(p => !p.bound);
+  dmPending.push({room: r.id, agent: a, at: Date.now(), bound: false});
+  renderDmThreads(r);
+  dmScroll(true);
+  hintDm.textContent = agOf(a).short + '에게 보냈습니다 · 답변을 기다리는 중…';
+  try{
+    const sent = await api('/api/muse-chat/send', {method: 'POST', body: JSON.stringify({
+      message: snap.payload, meeting_turns: 1, target: snap.target, attachments: snap.uploadIds,
+      client_msg_id: snap.clientMsgId})});
+    if (sent && sent.meeting_id) sentMap[sent.meeting_id] = '__dm__';
+    snap.busy = false;
+    if (failedSnaps[snap.clientMsgId]) clearFailedSnapshot(r, snap.clientMsgId);
+    r.lastFailedDm = null;
+    burst();
+    return true;
+  }catch(e){
+    dmPending = dmPending.filter(p => !(p.room === r.id && p.agent === a && !p.bound));
+    snap.busy = false; snap.kind = 'dm'; snap.roomId = r.id;
+    snap.err = String((e && e.message) || e);
+    snap.waitUntil = (e && e.body && Number(e.body.retry_after_sec)) ? Date.now() + Number(e.body.retry_after_sec) * 1000 : 0;
+    const text = '전송 실패 (' + e.message + ') · ' + (snap.waitUntil ? (e.body.retry_after_sec + '초 뒤 다시') : '잠시 뒤') + ' 시도해 주세요.';
+    const list = r.dmMsgs[a] || (r.dmMsgs[a] = []);
+    let msg = snap.msgId ? list.find(m => m && m.id === snap.msgId) : null;
+    if (!msg){
+      msg = {id: uid('l:'), k: 'sys', text: text, warn: true, retry: true, retryKind: 'dm', retryId: snap.clientMsgId, busy: false, waitUntil: snap.waitUntil};
+      snap.msgId = msg.id;
+      list.push(msg);
+    } else {
+      msg.text = text; msg.busy = false; msg.waitUntil = snap.waitUntil;
+    }
+    failedSnaps[snap.clientMsgId] = snap;
+    r.lastFailedDmId = snap.clientMsgId;
+    r.lastFailedDm = snap;
+    armRetryWait(snap, r, snap.clientMsgId, snap.msgId, 'dm');
+    if (ready && r.id === cur) renderDmThreads(r);
+    return false;
+  }
+}
+async function retryDmSend(clientMsgId){
+  const snap = failedSnaps[clientMsgId];
+  const r = snap && roomOf(snap.roomId);
+  if (!snap || !r){ toast('다시 보낼 내용이 남아 있지 않습니다 — 새로 입력해 주세요'); return false; }
+  if (snap.busy) return false;
+  if (snap.waitUntil && snap.waitUntil > Date.now()){ toast('잠시 후 다시 시도해 주세요'); return false; }
+  snap.busy = true;
+  const msg = (r.dmMsgs[snap.agent] || []).find(m => m && m.id === snap.msgId);
+  if (msg){ msg.busy = true; renderDmThreads(r); }
+  const ok = await deliverDm(r, snap);
+  snap.busy = false;
+  return ok;
+}
+
+/* ---------- 입력창 이벤트: IME 가드 · @ / 추천 메뉴 키 조작(기존 bindInput 보다 먼저 등록) ---------- */
+if (inputRoom){
+  inputRoom.addEventListener('compositionstart', () => { imeOn = true; mentionHide(); tplHideMenu(); });
+  inputRoom.addEventListener('compositionend', () => { imeOn = false; });
+  inputRoom.addEventListener('input', ev => {
+    if (ev.isComposing || imeOn) return;
+    mentionCheck();
+    tplSlashCheck();
+  });
+  inputRoom.addEventListener('keydown', ev => {
+    if (ev.isComposing || ev.keyCode === 229 || imeOn){          /* 한글 IME 조합 중 Enter 는 무시(메뉴 확정·전송 모두 안 함) */
+      if (ev.key === 'Enter' || ev.keyCode === 13) ev.stopImmediatePropagation();
+      return;
+    }
+    if (mentionState){
+      const n = mentionState.items.length;
+      if (ev.key === 'ArrowDown'){ ev.preventDefault(); mentionIdx = (mentionIdx + 1) % n; mentionRender(); return; }
+      if (ev.key === 'ArrowUp'){ ev.preventDefault(); mentionIdx = (mentionIdx - 1 + n) % n; mentionRender(); return; }
+      if ((ev.key === 'Enter' || ev.key === 'Tab') && !ev.shiftKey){ ev.preventDefault(); ev.stopImmediatePropagation(); mentionAccept(mentionIdx); return; }
+      if (ev.key === 'Escape'){ ev.preventDefault(); ev.stopImmediatePropagation(); mentionHide(); return; }
+    }
+    if (tplSlash && tplMenuItems.length){
+      const n = tplMenuItems.length;
+      if (ev.key === 'ArrowDown'){ ev.preventDefault(); tplIdx = (tplIdx + 1) % n; tplRenderMenu(tplMenuItems); return; }
+      if (ev.key === 'ArrowUp'){ ev.preventDefault(); tplIdx = (tplIdx - 1 + n) % n; tplRenderMenu(tplMenuItems); return; }
+      if ((ev.key === 'Enter' || ev.key === 'Tab') && !ev.shiftKey){
+        ev.preventDefault(); ev.stopImmediatePropagation();
+        const t = tplMenuItems[tplIdx]; if (t) tplApply(t.id, tplSlash); return;
+      }
+      if (ev.key === 'Escape'){ ev.preventDefault(); ev.stopImmediatePropagation(); tplHideMenu(); return; }
+    }
+    if (ev.key === 'Escape'){ mentionHide(); tplHideMenu(); }
+  });
+  inputRoom.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== inputRoom) { mentionHide(); tplHideMenu(); } }, 180));
+}
+if (tplBtnEl) tplBtnEl.addEventListener('click', () => tplSetOpen(!tplOpen));
+const tplFSaveEl = $('tplFSave'), tplFCancelEl = $('tplFCancel');
+if (tplFSaveEl) tplFSaveEl.addEventListener('click', saveTplForm);
+if (tplFCancelEl) tplFCancelEl.addEventListener('click', closeTplForm);
+
 /* ================= 입력 ================= */
 function autoGrow(t){ t.style.height = 'auto'; t.style.height = Math.min(120, t.scrollHeight) + 'px'; }
 function bindInput(input, btn, key){
@@ -3205,7 +3676,7 @@ function inviteBundleText(tokenValue){
     '· 차례 흐름 — GET /api/agent/turns → POST /api/agent/ack(lease) → POST /api/muse-chat/reply. ack는 종결이 아니라 임대(기본 180초).',
     '· 업무 폴더 — Google Drive 업무공유폴더의 자기 폴더. 파일명 YYYY-MM-DD-제목.ext, 회의실엔 링크·파일 ID·요지.',
     '· 보안 — 개인정보·보안 10대 원칙 준수(상세 주소·금융·가족 연락처·건강 등은 승인 없이 발설 금지, 외부 연결 전 확인). 비밀값 공유 금지.',
-    '· 하트비트 — POST /api/agent/heartbeat 로 지금 상태를 5종(working·meeting·idle·paused·offline)으로 알린다. 현황판이 이 값으로 내 상태를 보여준다.',
+    '· 하트비트 — POST /api/agent/heartbeat 로 지금 상태를 5종(working·meeting·idle·paused·offline) + (지원 시) approval·error 로 알린다. 현황판이 이 값으로 내 상태를 보여준다.',
     '',
     '━━ 3) 가입 직후 오리엔테이션 (5단계) ━━',
     '1. 승인 확인: GET /api/agent/me (헤더 X-API-Key) → status "approved" 확인',
@@ -3221,6 +3692,8 @@ function inviteBundleText(tokenValue){
     '  idle     대기 중        호출 가능한 온라인 (pending>0 · 6분 내 접속도 자동)',
     '  paused   일시정지/한도  task=사유 → 카드에 "사유 · …"',
     '  offline  오프라인       보내는 즉시 만료',
+    '  approval (지원 시) 승인 대기  대표님 승인 결정을 기다리는 중 (기본 ttl 900초)',
+    '  error    (지원 시) 멈춤/오류  응답 지연·멈춤 (기본 ttl 300초)',
     '요청: POST /api/agent/heartbeat · 헤더 X-API-Key(또는 Authorization: Bearer) · 본문 {"state":"working","task":"작업명","env":"CLI","ttl_sec":300}',
     '  ttl_sec 기본 300초(60~1800초). offline 은 ttl 무시하고 즉시 만료. 상태표현은 대소문자 무관, 잘못된 값은 422.',
     '1줄(셸): curl -s -X POST "$RELAY_URL/api/agent/heartbeat" -H "X-API-Key: $RELAY_AGENT_KEY" -H "Content-Type: application/json" -d \'{"state":"idle"}\'',
@@ -3926,27 +4399,12 @@ async function doSendRoom(){
     }
   });
   const payload = buildPayload(payloadText, atts);
-  r.pending = true; r.pendingSince = Date.now(); r.nextOnServer = null;
-  roomPending = roomPending.filter(p => !p.bound);
-  roomPending.unshift({room: r.id, text: payload, at: Date.now(), bound: false});
-  renderRoom(); scrollRoom(true);
-  try{
-    const sent = await api('/api/muse-chat/send', {method: 'POST', body: JSON.stringify({
-      message: payload, meeting_turns: n, target: agOf(order[0]).target,
-      participants: order, attachments: uploadIds, room_id: r.id})});
-    /* 응답의 meeting_id를 즉시 매핑해 두면 비우기·삭제 때 서버 대기 턴을 바로 취소할 수 있다 */
-    if (sent && sent.meeting_id){ sentMap[sent.meeting_id] = r.id; r.meetId = sent.meeting_id; }
-    if (sent && sent.relay_guard){ r.guard = sent.relay_guard; renderGuard(); }
-    hintRoom.textContent = '답변을 기다리는 중… · 회의는 릴레이에서 진행됩니다';
-    burst();
-    return true;
-  }catch(e){
-    r.pending = false; r.nextOnServer = null;
-    cancelTyping(r);
-    pushMsg(r, {id: uid('l:'), k: 'sys', text: '전송 실패 (' + e.message + ') · 잠시 뒤 다시 시도해 주세요.', warn: true});
-    renderRoom(); scrollRoom(true);
-    return false;
-  }
+  /* v2280: 새 발송이면 이전 실패 건은 버린다(한 번에 1건) · 같은 client_msg_id 로 1클릭 재전송 */
+  if (r.lastFailedId) clearFailedSnapshot(r, r.lastFailedId);
+  const clientMsgId = newClientMsgId('cm');
+  const snap = {kind: 'room', roomId: r.id, clientMsgId: clientMsgId, payload: payload, order: order, n: n,
+                target: agOf(order[0]).target, uploadIds: uploadIds, msgId: null, busy: false};
+  return deliverRoom(r, snap);
 }
 async function doSendDm(){
   const r = act(); if (!r) return;
@@ -3970,20 +4428,12 @@ async function doSendDm(){
     });
   }
   const payload = buildPayload(text, atts);
-  dmPending = dmPending.filter(p => !p.bound);
-  dmPending.push({room: r.id, agent: a, at: Date.now(), bound: false});
-  renderDmThreads(r);
-  dmScroll(true);
-  hintDm.textContent = agOf(a).short + '에게 보냈습니다 · 답변을 기다리는 중…';
-  try{
-    await api('/api/muse-chat/send', {method: 'POST', body: JSON.stringify({
-      message: payload, meeting_turns: 1, target: agOf(a).target, attachments: uploadIds})});
-    burst();
-  }catch(e){
-    dmPending = dmPending.filter(p => !(p.room === r.id && p.agent === a && !p.bound));
-    pushDm(r, a, {id: uid('l:'), k: 'sys', text: '전송 실패 (' + e.message + ') · 잠시 뒤 다시 시도해 주세요.', warn: true});
-    renderDmThreads(r);
-  }
+  /* v2280: DM 도 같은 실패 1클릭 재전송(client_msg_id prefix dm-) */
+  if (r.lastFailedDmId) clearFailedSnapshot(r, r.lastFailedDmId);
+  const clientMsgId = newClientMsgId('dm');
+  const snap = {kind: 'dm', roomId: r.id, agent: a, clientMsgId: clientMsgId, payload: payload, order: [a], n: 1,
+                target: agOf(a).target, uploadIds: uploadIds, msgId: null, busy: false};
+  await deliverDm(r, snap);
   setTimeout(() => updateDmHint(), 30000);
 }
 sendRoomBtn.addEventListener('click', doSendRoom);
@@ -4205,7 +4655,7 @@ function pushApiReady(){
 }
 async function ensurePushSubscription(){
   if (!token()) return null;
-  const reg = await navigator.serviceWorker.register('sw.js?v=2348');
+  const reg = await navigator.serviceWorker.register('sw.js?v=2349');
   await navigator.serviceWorker.ready;
   let sub = await reg.pushManager.getSubscription();
   const d = await api('/api/push/vapid-public-key');
@@ -4301,7 +4751,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('focus', clearBadge);
 
 /* 최신 배포 버전 배지 — GitHub main 최신 커밋(vNNNN · sha)을 읽어 상단에 항상 표시한다 */
-const APP_VERSION_FALLBACK = 'v2279';
+const APP_VERSION_FALLBACK = 'v2280';
 function setVersionBadge(label, when){
   document.querySelectorAll('.verpill').forEach(el => {
     el.textContent = label;
@@ -4369,6 +4819,8 @@ window.__office = {
   fetchRoomSummary: fetchRoomSummary, closeSummaryNow: closeSummaryNow, resetRelayGuard: resetRelayGuard,
   renderGuard: renderGuard, renderSummary: renderSummary,
   openNoticeDetail: openNoticeDetail, closeNoticeSheet: closeNoticeSheet,
+  get failedSnaps(){ return failedSnaps; }, tplAll: tplAll, tplCustoms: tplCustoms,
+  retryRoomSend: retryRoomSend, retryDmSend: retryDmSend, deliverRoom: deliverRoom, deliverDm: deliverDm,
   save: writeState
 };
 })();
