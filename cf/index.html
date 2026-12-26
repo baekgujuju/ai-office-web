@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#f2f3f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0b0e" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="ui.css?v=2349">
+<link rel="stylesheet" href="ui.css?v=2350">
 <script src="config.js?v=4"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -85,7 +85,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <button class="cname" id="cbarExpand" aria-expanded="false" aria-label="상단 메뉴 펼치기">
-        <b id="cbarName">전체 회의실</b><span class="verpill" id="cbarVer" title="최신 배포 버전">v2280</span><span id="cbarMeta">· 무제한</span>
+        <b id="cbarName">전체 회의실</b><span class="verpill" id="cbarVer" title="최신 배포 버전">v2281</span><span id="cbarMeta">· 무제한</span>
       </button>
       <button class="icon-btn cchev" id="cbarChev" aria-label="상단 메뉴 펼치기">
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 9 5.5 5.5L16.5 9"/></svg>
@@ -96,7 +96,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <div class="brandwrap">
-        <div class="brand"><span class="dot" id="liveDot"></span>AI 회의실<span class="demo-tag" id="liveTag">연결 중</span><span class="verpill" id="verPill" title="최신 배포 버전">v2280</span></div>
+        <div class="brand"><span class="dot" id="liveDot"></span>AI 회의실<span class="demo-tag" id="liveTag">연결 중</span><span class="verpill" id="verPill" title="최신 배포 버전">v2281</span></div>
         <div class="rnow"><span class="rnow-lab">안건</span><b id="roomNow">전체 회의실</b><span class="rpin hidden" id="roomNowPin" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H6a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></span></div>
       </div>
       <button class="icon-btn" id="themeBtn" aria-label="테마 바꾸기" title="테마: 자동">
@@ -360,7 +360,8 @@ const STALE_MS = 90 * 1000;          // 이 시간 넘게 답이 없으면 '지�
 const PENDING_TTL = 30 * 60 * 1000;  // 이보다 오래된 pending 항목은 상태 칩에서 무시
 const AG = {
   muse:   {name:'메타 뮤즈', short:'옹',   img:'ong.png?v=20261213',    cls:'muse',   target:'agent-room', role:'검증 담당'},
-  pickle: {name:'피클 AI',   short:'피클', img:'pickle.png?v=20261213', cls:'pickle', target:'pickle',     role:'시안 담당'}
+  pickle: {name:'피클 AI',   short:'피클', img:'pickle.png?v=20261213', cls:'pickle', target:'pickle',     role:'시안 담당'},
+  vooy:   {name:'Vooy',     short:'Vooy', img:'vooy.png?v=20261227',   cls:'vooy',   target:'vooy',       role:'신규 합류'}
 };
 const token = () => localStorage.getItem('sessionToken');
 const agentOf = src => src === 'pickle' ? 'pickle' : (src === 'agent-room' ? 'muse' : src);
@@ -3618,8 +3619,10 @@ async function refreshParticipants(){
       }catch(e){}
       participantsList.forEach(p => {
         if (!p.builtin && p.status === 'approved'){
-          AG[p.id] = {name: p.name, short: p.name, img: '', cls: 'guest',
-                      target: p.id, role: '초대 참가자'};
+          const preset = AG[p.id];
+          AG[p.id] = (preset && preset.img) ? preset
+            : {name: p.name, short: p.name, img: '', cls: 'guest',
+               target: p.id, role: '초대 참가자'};
         }
       });
       renderParticipants();
@@ -4655,7 +4658,7 @@ function pushApiReady(){
 }
 async function ensurePushSubscription(){
   if (!token()) return null;
-  const reg = await navigator.serviceWorker.register('sw.js?v=2349');
+  const reg = await navigator.serviceWorker.register('sw.js?v=2350');
   await navigator.serviceWorker.ready;
   let sub = await reg.pushManager.getSubscription();
   const d = await api('/api/push/vapid-public-key');
@@ -4751,7 +4754,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('focus', clearBadge);
 
 /* 최신 배포 버전 배지 — GitHub main 최신 커밋(vNNNN · sha)을 읽어 상단에 항상 표시한다 */
-const APP_VERSION_FALLBACK = 'v2280';
+const APP_VERSION_FALLBACK = 'v2281';
 function setVersionBadge(label, when){
   document.querySelectorAll('.verpill').forEach(el => {
     el.textContent = label;

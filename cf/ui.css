@@ -4,6 +4,7 @@
     --me:#fee500; --me-text:#1a1600;
     --pickle:#ddf6e9; --pickle-text:#06281c; --pickle-ink:#0b7a56;
     --muse:#ebe6ff; --muse-text:#1c1440; --muse-ink:#5442d6;
+    --vooy:#dff3ff; --vooy-text:#06243a; --vooy-ink:#0369a1;
     --accent:#6d5cfc; --mint:#0f9f74;
     --ok:#22c55e; --wait:#9aa0aa; --busy:#f59e0b;
     --card:linear-gradient(180deg,rgba(255,255,255,.94),rgba(255,255,255,.76));
@@ -18,6 +19,7 @@
       --text:#f2f3f6; --muted:#9aa1ad; --line:rgba(255,255,255,.09); --line2:rgba(255,255,255,.16);
       --pickle:#17452f; --pickle-text:#e2f8ed; --pickle-ink:#6fe0b4;
       --muse:#322a60; --muse-text:#efeaff; --muse-ink:#b8adff;
+      --vooy:#0e3552; --vooy-text:#e0f2fe; --vooy-ink:#7dd3fc;
       --accent:#9a8cff; --mint:#34d39f;
       --card:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.02));
       --card-hi:rgba(255,255,255,.13);
@@ -31,6 +33,7 @@
     --me:#fee500; --me-text:#1a1600;
     --pickle:#17452f; --pickle-text:#e2f8ed; --pickle-ink:#6fe0b4;
     --muse:#322a60; --muse-text:#efeaff; --muse-ink:#b8adff;
+    --vooy:#0e3552; --vooy-text:#e0f2fe; --vooy-ink:#7dd3fc;
     --accent:#9a8cff; --mint:#34d39f;
     --card:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.02));
     --card-hi:rgba(255,255,255,.13);
@@ -1862,3 +1865,12 @@ textarea.tplftext{min-height:88px;max-height:160px;padding:10px 12px;border-radi
 @media (prefers-reduced-motion: reduce){
   .mentionopt,.tplopt,.tplchip,.tpldel,.tplfbtn,.retrybtn,.astatchip{transition:none!important}
 }
+
+/* ================= v2281: Vooy 전용 아바타·파란 톤(#38bdf8 / #2563eb 계열) ================= */
+.msg.vooy .bubble{background:var(--vooy);color:var(--vooy-text);border-bottom-left-radius:7px;box-shadow:var(--ap-bubble-sh)}
+.badge.vooy{background:rgba(56,189,248,.16);color:var(--vooy-ink)}
+.chip.vooy{background:rgba(56,189,248,.14);border-color:rgba(56,189,248,.38);color:var(--vooy-ink)}
+.chip.vooy .s{background:var(--vooy-ink)}
+.mdot.vooy{background:var(--vooy-ink)}
+.pcard[data-agent="vooy"].on{box-shadow:0 0 0 2px #38bdf8,var(--shadow2)}
+.msg.vooy .avatar{border-color:rgba(56,189,248,.5)}
