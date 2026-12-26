@@ -1,7 +1,7 @@
-/* AI 회의실 푸시 알림 + 홈 화면 배지 — sw v2281 */
-const SW_VERSION = 'v2281';
-/* v2281: vooy.png 정적 자산 캐시(버전별 캐시 이름) */
-const ASSET_CACHE = 'ai-office-assets-' + SW_VERSION;
+/* AI 회의실 푸시 알림 + 홈 화면 배지 — sw v2282 */
+const SW_VERSION = 'v2282';
+/* v2282: vooy.png 정적 자산 캐시(버전별 캐시 이름) */
+const ASSET_CACHE = 'ai-office-assets-v2282';
 const PRECACHE = ['vooy.png?v=20261227'];
 self.addEventListener('push', (event) => {
   let data = {title: 'AI 회의실', body: '새 발언이 있습니다', count: 1};

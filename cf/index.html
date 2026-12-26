@@ -85,7 +85,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <button class="cname" id="cbarExpand" aria-expanded="false" aria-label="상단 메뉴 펼치기">
-        <b id="cbarName">전체 회의실</b><span class="verpill" id="cbarVer" title="최신 배포 버전">v2281</span><span id="cbarMeta">· 무제한</span>
+        <b id="cbarName">전체 회의실</b><span class="verpill" id="cbarVer" title="최신 배포 버전">v2282</span><span id="cbarMeta">· 무제한</span>
       </button>
       <button class="icon-btn cchev" id="cbarChev" aria-label="상단 메뉴 펼치기">
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 9 5.5 5.5L16.5 9"/></svg>
@@ -96,7 +96,7 @@
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h14M4 11h14M4 15h14"/></svg>
       </button>
       <div class="brandwrap">
-        <div class="brand"><span class="dot" id="liveDot"></span>AI 회의실<span class="demo-tag" id="liveTag">연결 중</span><span class="verpill" id="verPill" title="최신 배포 버전">v2281</span></div>
+        <div class="brand"><span class="dot" id="liveDot"></span>AI 회의실<span class="demo-tag" id="liveTag">연결 중</span><span class="verpill" id="verPill" title="최신 배포 버전">v2282</span></div>
         <div class="rnow"><span class="rnow-lab">안건</span><b id="roomNow">전체 회의실</b><span class="rpin hidden" id="roomNowPin" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H6a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></span></div>
       </div>
       <button class="icon-btn" id="themeBtn" aria-label="테마 바꾸기" title="테마: 자동">
@@ -682,7 +682,7 @@ function mergeMsgList(base, extra){
     seen.add(k);
     out.push(m);
   });
-  return out.slice(-MAX_MSGS);
+  return sortedMsgs(out).slice(-MAX_MSGS);
 }
 function mergeRoomsData(remote){
   /* 서버본과 이 기기본을 방 id 기준으로 병합한다.
@@ -714,9 +714,9 @@ function mergeRoomsData(remote){
     if (!local){
       const n = Object.assign(newRoomObj(rr.name || '새 안건', rr.id), rr, {
         pending: false, typingEl: null, typingWho: null, unseen: 0, unread: 0, scrollTop: 0,
-        counts: rr.counts || {muse: 0, pickle: 0}, msgs: rr.msgs || [],
+        counts: rr.counts || {muse: 0, pickle: 0}, msgs: sortedMsgs(rr.msgs || []),
         unlimited: rr.unlimited !== false, conclusion: rr.conclusion || null,
-        dmMsgs: rr.dmMsgs || {muse: [], pickle: []}});
+        dmMsgs: Object.keys(rr.dmMsgs || {}).reduce((o, k) => (o[k] = sortedMsgs((rr.dmMsgs || {})[k] || []), o), {muse: [], pickle: []})});
       rooms.push(n);
       changed++;
       return;
@@ -730,7 +730,7 @@ function mergeRoomsData(remote){
     const rClear = Number(rr.clearedAt || 0), lClear = Number(local.clearedAt || 0);
     if (rClear > lClear){
       /* 다른 기기에서 비운 방: 옛 말풍선을 합집합으로 되살리지 않고 비운 상태를 그대로 따른다 */
-      local.msgs = (rr.msgs || []).slice();
+      local.msgs = sortedMsgs(rr.msgs || []);
       local.clearedAt = rClear;
       local.spoken = rr.spoken || 0;
       local.counts = rr.counts || {muse: 0, pickle: 0};
@@ -778,12 +778,12 @@ function applyRoomsData(data){
         counts: r.counts || {muse: 0, pickle: 0},
         unlimited: r.unlimited !== false, conclusion: r.conclusion || null,
         /* 이미 저장된 답글 인용 말풍선 정리: 대표님 말씀만 남기고 중복 제거 */
-        msgs: (r.msgs || []).map(m => m.k === 'me'
+        msgs: sortedMsgs((r.msgs || []).map(m => m.k === 'me'
             ? Object.assign({}, m, {text: stripHeader(m.text)}) : m)
           .filter((m, i, arr) => m.k !== 'me'
-            || arr.findIndex(x => x.k === 'me' && x.text === m.text) === i),
+            || arr.findIndex(x => x.k === 'me' && x.text === m.text) === i)),
         participants: Array.isArray(r.participants) ? r.participants : null,
-        dmMsgs: r.dmMsgs || {muse: [], pickle: []}});
+        dmMsgs: Object.keys(r.dmMsgs || {muse: [], pickle: []}).reduce((o, k) => (o[k] = sortedMsgs((r.dmMsgs || {})[k] || []), o), {muse: [], pickle: []})});
     });
     if (!roomOf(MAIN_ID)) rooms.unshift(Object.assign(newRoomObj('전체 회의실', MAIN_ID), {pinned: true}));
     cur = data.cur && roomOf(data.cur) ? data.cur : rooms[0].id;
@@ -1595,23 +1595,84 @@ if (noticeSheet){
 if (noticeScrim) noticeScrim.addEventListener('click', () => closeNoticeSheet());
 
 /* ================= 방 상태 저장/표시 ================= */
+/* v2282: 메시지 시각(ts) 기준 안정 정렬.
+   피드 도착 순서가 실제 시각과 달라도(예: 02:54 답변이 02:53 질문보다 먼저 도착) 말풍선은 시각 순으로 보여 준다.
+   ts가 없는 옛 메시지는 직전 ts 항목에 붙여 기존 순서를 유지한다. */
+function msgTsOf(m){
+  const n = Number(m && m.ts);
+  return (isFinite(n) && n > 0) ? n : 0;
+}
+function msgClsRank(m){
+  if (!m) return 3;
+  const id = String(m.id || '');
+  if (m.k === 'me' || id.indexOf('u:') === 0 || id.indexOf('a:') === 0) return 0;
+  if (id.indexOf('m:') === 0) return 1;
+  if (id.indexOf('s:') === 0) return 2;
+  return 3;
+}
+function sortedMsgs(list){
+  const arr = Array.isArray(list) ? list : [];
+  const n = arr.length;
+  if (n < 2) return arr.slice();
+  const effTs = new Array(n), effCls = new Array(n);
+  let lastTs = 0, lastCls = 0;
+  for (let i = 0; i < n; i++){
+    const ts = msgTsOf(arr[i]);
+    if (ts){ lastTs = ts; lastCls = msgClsRank(arr[i]); }
+    effTs[i] = lastTs; effCls[i] = lastCls;
+  }
+  const idx = new Array(n);
+  for (let i = 0; i < n; i++) idx[i] = i;
+  idx.sort((a, b) => (effTs[a] - effTs[b]) || (effCls[a] - effCls[b]) || (a - b));
+  const out = new Array(n);
+  for (let i = 0; i < n; i++) out[i] = arr[idx[i]];
+  return out;
+}
+function sortMsgsInPlace(list){
+  if (!Array.isArray(list) || list.length < 2) return false;
+  const out = sortedMsgs(list);
+  let changed = false;
+  for (let i = 0; i < list.length; i++){ if (list[i] !== out[i]){ changed = true; break; } }
+  if (changed){ for (let i = 0; i < list.length; i++) list[i] = out[i]; }
+  return changed;
+}
+function redrawRoomMessages(r){
+  if (!r || !ready || r.id !== cur) return;
+  const stick = roomStick || nearBottom(chatRoom);
+  const top = chatRoom.scrollTop;
+  while (chatRoom.firstChild) chatRoom.removeChild(chatRoom.firstChild);
+  placeRoomBars();
+  chatRoom.appendChild(dayNode(dayText(r)));
+  if (!r.msgs.length) chatRoom.appendChild(emptyNode(r));
+  r.msgs.forEach(m => chatRoom.appendChild(nodeOf(m)));
+  if (r.typingEls) r.typingEls.forEach(el => chatRoom.appendChild(el));
+  chatRoom.scrollTop = stick ? chatRoom.scrollHeight : top;
+}
 function pushMsg(r, m){
   if (m.id && r.msgs.some(x => x.id === m.id)) return false;
+  if (!msgTsOf(m)) m.ts = Date.now();
   r.msgs.push(m);
   r.upd = Date.now();
   if (r.msgs.length > MAX_MSGS) r.msgs.splice(0, r.msgs.length - MAX_MSGS);
+  let reordered = sortMsgsInPlace(r.msgs);
+  let warn = null;
   if (m.k !== 'sys' && m.k !== 'summary' && !r.ctxWarned
       && roomContextChars(r) > CTX_WARN){
     r.ctxWarned = true;
-    const warn = {id: uid('ctx:'), k: 'sys', warn: true,
+    warn = {id: uid('ctx:'), k: 'sys', warn: true, ts: Date.now(),
       text: '이 방 컨텍스트가 약 ' + Math.round(roomContextChars(r) / 1000)
         + 'k자로 길어졌습니다. ⋯ 메뉴의 요약하기로 MD를 받아 새 안건방에서 이어가시는 걸 권합니다.'};
     r.msgs.push(warn);
-    if (ready && r.id === cur) chatRoom.appendChild(nodeOf(warn));
+    if (r.msgs.length > MAX_MSGS) r.msgs.splice(0, r.msgs.length - MAX_MSGS);
+    if (sortMsgsInPlace(r.msgs)) reordered = true;
   }
   if (ready && r.id === cur){
-    chatRoom.appendChild(nodeOf(m));
-    if (r.typingEls) r.typingEls.forEach(el => chatRoom.appendChild(el));
+    if (reordered) redrawRoomMessages(r);
+    else {
+      chatRoom.appendChild(nodeOf(m));
+      if (warn) chatRoom.appendChild(nodeOf(warn));
+      if (r.typingEls) r.typingEls.forEach(el => chatRoom.appendChild(el));
+    }
   }
   maybeAutoConclusion(r, m);
   if (!suppressUnread && r.id !== cur && m.k !== 'me' && m.k !== 'sys' && m.k !== 'summary'){
@@ -1625,9 +1686,11 @@ function pushDm(r, agent, m){
   if (!r.dmMsgs[agent]) r.dmMsgs[agent] = [];
   const list = r.dmMsgs[agent];
   if (m.id && list.some(x => x.id === m.id)) return false;
+  if (!msgTsOf(m)) m.ts = Date.now();
   list.push(m);
   r.upd = Date.now();
   if (list.length > MAX_MSGS) list.splice(0, list.length - MAX_MSGS);
+  sortMsgsInPlace(list);
   if (ready && r.id === cur) renderDmThreads(r);
   saveState();
   return true;
@@ -2218,6 +2281,7 @@ function renderDmThreads(r){
     el.replaceChildren();
     el.appendChild(dayNode(agOf(agent).short + '과의 1:1 · ' + r.name));
     const list = r.dmMsgs[agent] || [];
+    sortMsgsInPlace(list);
     list.forEach(m => el.appendChild(nodeOf(m)));
     if (!list.length) el.appendChild(sysNode(
       '여기는 ' + agOf(agent).short + '과의 1:1입니다. 회의실 발언권은 쓰지 않습니다.'));
@@ -2238,6 +2302,7 @@ function mountRoom(id){
   if (prevCur && prevCur !== id){ const pv = roomOf(prevCur); if (pv){ dropFailedSnapshot(pv, pv.lastFailedId); dropFailedSnapshot(pv, pv.lastFailedDmId); } }
   next.unread = 0;
   next.msgs = next.msgs.filter(m => !isAnnounceText(m && m.text, m));
+  sortMsgsInPlace(next.msgs);
   while (chatRoom.firstChild) chatRoom.removeChild(chatRoom.firstChild);
   placeRoomBars();
   chatRoom.appendChild(dayNode(dayText(next)));
@@ -3975,9 +4040,10 @@ function ingestMeeting(r, mid, list, initial){
     if (meta && String(meta.full_text || '').trim()){
       const text = '에이전트 호출 공지 · ' + (noticeHead(meta.full_text) || '에이전트 호출');
       if (!prevMsg){
-        if (pushMsg(r, {id: pillId, k: 'sys', notice: true, text: text, t: hmOf(meta.created_at), meta: meta})) added++;
+        if (pushMsg(r, {id: pillId, k: 'sys', notice: true, text: text, t: hmOf(meta.created_at), ts: Date.parse(meta.created_at) || Date.now(), meta: meta})) added++;
       }else if (JSON.stringify(prevMsg.meta || null) !== JSON.stringify(meta) || prevMsg.text !== text || !prevMsg.notice){
         prevMsg.notice = true; prevMsg.meta = meta; prevMsg.text = text; prevMsg.t = hmOf(meta.created_at);
+        if (Date.parse(meta.created_at)) prevMsg.ts = Date.parse(meta.created_at);
         if (ready && r.id === cur) refreshNoticeNodes();
       }
     }
@@ -3988,27 +4054,40 @@ function ingestMeeting(r, mid, list, initial){
   }
   let added = 0;
   const fresh = cut ? list.filter(it => atOf(it) >= cut) : list;
+  /* v2282: 이 회의의 질문 시각(가장 이른 항목의 created_at) — 답변(m:)은 질문보다 이른 ts를 갖지 않는다 */
+  const cTimes = fresh.map(it => Date.parse(it.created_at) || 0).filter(Boolean);
+  const meetQTs = cTimes.length ? Math.min(...cTimes) : 0;
   fresh.forEach(it => {
     if (bySource(it) === null) return;
     /* v2.2.0 자동 릴레이 시스템 안내 1줄(kind=sys)은 가운데 시스템 문장으로 */
     if (it.kind === 'sys' || it.source === 'system'){
       if (!r.msgs.some(m => m.id === 's:' + it.id)){
-        if (pushMsg(r, {id: 's:' + it.id, k: 'sys', text: stripHeader(it.reply || it.message || ''), t: hmOf(it.replied_at || it.created_at)})) added++;
+        if (pushMsg(r, {id: 's:' + it.id, k: 'sys', text: stripHeader(it.reply || it.message || ''), t: hmOf(it.replied_at || it.created_at),
+          ts: Date.parse(it.replied_at || it.created_at) || Date.now()})) added++;
       }
       return;
     }
     const sp = agentOf(it.source);
     if (it.turn_index === 1 && it.origin !== 'agent'){
       const q = stripHeader(it.message || '');
-      if (q && !r.msgs.some(m => m.k === 'me' && userTextKey(m.text) === userTextKey(q))){
-        if (pushMsg(r, {id: 'u:' + it.id, k: 'me', text: q, t: hmOf(it.created_at),
-          atts: attsFromFeed(it.attachments)})) added++;
+      const qTs = Date.parse(it.created_at) || 0;
+      if (q){
+        const sameQ = r.msgs.find(m => m.k === 'me' && userTextKey(m.text) === userTextKey(q));
+        if (!sameQ){
+          if (pushMsg(r, {id: 'u:' + it.id, k: 'me', text: q, t: hmOf(it.created_at), ts: qTs || Date.now(),
+            atts: attsFromFeed(it.attachments)})) added++;
+        } else if (qTs && String(sameQ.id || '').indexOf('l:') === 0 && msgTsOf(sameQ) !== qTs){
+          /* 낙관적 버블을 서버 created_at 시각에 맞춘다 · 중복 생성하지 않는다 */
+          sameQ.ts = qTs; sameQ.t = hmOf(it.created_at);
+          if (sortMsgsInPlace(r.msgs) && ready && r.id === cur) redrawRoomMessages(r);
+        }
       }
     }
     if (it.turn_index === 1 && it.origin === 'agent'){
       const q = stripHeader(it.message || '').replace(/\n\n\[안내\][\s\S]*$/, '');
       if (q && !r.msgs.some(m => m.id === 'a:' + it.id)){
-        if (pushMsg(r, {id: 'a:' + it.id, k: it.creator || 'muse', text: q, t: hmOf(it.created_at)})) added++;
+        if (pushMsg(r, {id: 'a:' + it.id, k: it.creator || 'muse', text: q, t: hmOf(it.created_at),
+          ts: Date.parse(it.created_at) || Date.now()})) added++;
       }
     }
     if (it.status === 'done' && it.reply && !r.msgs.some(m => m.id === 'm:' + it.id)){
@@ -4020,8 +4099,10 @@ function ingestMeeting(r, mid, list, initial){
         r.counts[sp] = (r.counts[sp] || 0) + 1;
         badge = isUnlimited(r) ? ('발언 ' + r.counts[sp]) : ('발언 ' + r.counts[sp] + '/' + r.turns);
       }
+      let mTs = Date.parse(it.replied_at || it.created_at) || 0;
+      if (meetQTs && mTs < meetQTs) mTs = meetQTs;   /* 문답 역전 방지: 답변 ts ≥ 질문 ts */
       if (pushMsg(r, {id: 'm:' + it.id, k: sp, text: it.reply,
-        t: hmOf(it.replied_at || it.created_at), badge: badge,
+        t: hmOf(it.replied_at || it.created_at), ts: mTs || Date.now(), badge: badge,
         atts: attsFromFeed(it.attachments)})) added++;
     }
   });
@@ -4058,17 +4139,38 @@ function ingestDmFeed(list){
   let r = p ? roomOf(p.room) : mainRoom();
   if (!r) return 0;
   let added = 0;
-  if (p){ p.bound = true; }
+  const qTs = Date.parse(first.created_at) || 0;
+  if (p){ p.bound = true;
+    /* v2282: 낙관적 1:1 버블의 ts를 서버 created_at에 맞춘다 */
+    const listD = r.dmMsgs[agent] || [];
+    for (let i = listD.length - 1; i >= 0; i--){
+      const mm = listD[i];
+      if (mm && mm.k === 'me' && String(mm.id || '').indexOf('l:') === 0){
+        if (qTs && msgTsOf(mm) !== qTs){ mm.ts = qTs; mm.t = hmOf(first.created_at); sortMsgsInPlace(listD); }
+        break;
+      }
+    }
+  }
   else {
     const q = stripHeader(first.message || '');
-    if (q && !(r.dmMsgs[agent] || []).some(m => m.k === 'me' && userTextKey(m.text) === userTextKey(q))){
-      if (pushDm(r, agent, {id: 'u:' + first.id, k: 'me', text: q, t: hmOf(first.created_at),
-        atts: attsFromFeed(first.attachments)})) added++;
+    if (q){
+      const listD = r.dmMsgs[agent] || [];
+      const sameQ = listD.find(m => m.k === 'me' && userTextKey(m.text) === userTextKey(q));
+      if (!sameQ){
+        if (pushDm(r, agent, {id: 'u:' + first.id, k: 'me', text: q, t: hmOf(first.created_at), ts: qTs || Date.now(),
+          atts: attsFromFeed(first.attachments)})) added++;
+      } else if (qTs && String(sameQ.id || '').indexOf('l:') === 0 && msgTsOf(sameQ) !== qTs){
+        sameQ.ts = qTs; sameQ.t = hmOf(first.created_at);
+        sortMsgsInPlace(listD);
+        if (ready && r.id === cur) renderDmThreads(r);
+      }
     }
   }
   if (first.status === 'done' && first.reply && !(r.dmMsgs[agent] || []).some(m => m.id === 'm:' + first.id)){
+    let mTs = Date.parse(first.replied_at || first.created_at) || 0;
+    if (qTs && mTs < qTs) mTs = qTs;   /* 문답 역전 방지 */
     if (pushDm(r, agent, {id: 'm:' + first.id, k: agent, text: first.reply,
-      t: hmOf(first.replied_at || first.created_at), atts: attsFromFeed(first.attachments)})) added++;
+      t: hmOf(first.replied_at || first.created_at), ts: mTs || Date.now(), atts: attsFromFeed(first.attachments)})) added++;
   }
   return added;
 }
@@ -4146,6 +4248,7 @@ function ingestReplies(items){
     if (p){ p.bound = true; }
     if (it.reply && !(r.dmMsgs[agent] || []).some(m => m.id === 'm:' + it.id || m.text === it.reply)){
       if (pushDm(r, agent, {id: 'm:' + it.id, k: agent, text: it.reply, t: hmOf(it.created_at),
+        ts: Date.parse(it.replied_at || it.created_at) || Date.now(),
         atts: attsFromFeed(it.attachments)})
           && ready && r.id === cur){
         notifyDm();
@@ -4346,7 +4449,7 @@ async function doSendRoom(){
   const shown = displayAtts(atts);
 
   if (!resendNoPush)
-    pushMsg(r, {id: uid('l:'), k: 'me', text: text, t: nowHM(), atts: shown,
+    pushMsg(r, {id: uid('l:'), k: 'me', text: text, t: nowHM(), ts: Date.now(), atts: shown,
       quote: replyTarget ? {agent: replyTarget.agent,
         snippet: replyTarget.text.replace(/\s+/g, ' ').slice(0, 90)} : null});
   resendNoPush = false;
@@ -4416,7 +4519,7 @@ async function doSendDm(){
   const atts = takeAttach('dm');
   if (!text && !atts.length) return;
 
-  const mine = {id: uid('l:'), k: 'me', text: text, t: nowHM(), atts: displayAtts(atts)};
+  const mine = {id: uid('l:'), k: 'me', text: text, t: nowHM(), ts: Date.now(), atts: displayAtts(atts)};
   pushDm(r, a, mine);
   inputDm.value = ''; autoGrow(inputDm); refreshSend('dm');
   const uploadIds = await uploadAttachments(atts);
@@ -4658,7 +4761,7 @@ function pushApiReady(){
 }
 async function ensurePushSubscription(){
   if (!token()) return null;
-  const reg = await navigator.serviceWorker.register('sw.js?v=2350');
+  const reg = await navigator.serviceWorker.register('sw.js?v=2351');
   await navigator.serviceWorker.ready;
   let sub = await reg.pushManager.getSubscription();
   const d = await api('/api/push/vapid-public-key');
@@ -4754,7 +4857,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('focus', clearBadge);
 
 /* 최신 배포 버전 배지 — GitHub main 최신 커밋(vNNNN · sha)을 읽어 상단에 항상 표시한다 */
-const APP_VERSION_FALLBACK = 'v2281';
+const APP_VERSION_FALLBACK = 'v2282';
 function setVersionBadge(label, when){
   document.querySelectorAll('.verpill').forEach(el => {
     el.textContent = label;
